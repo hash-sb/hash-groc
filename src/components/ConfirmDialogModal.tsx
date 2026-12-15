@@ -8,6 +8,7 @@ import {
   Info,
 } from 'lucide-react'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 export type DialogVariant = 'danger' | 'warning' | 'emerald' | 'info'
 
@@ -93,6 +94,8 @@ export const ConfirmDialogProvider: React.FC<{ children: React.ReactNode }> = ({
       resolve(result)
     }
   }, [])
+
+  useBackHandler(Boolean(dialog), () => handleClose(false), 80)
 
   useEffect(() => {
     if (!dialog) return

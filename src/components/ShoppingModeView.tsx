@@ -46,6 +46,7 @@ import { KeypadCalculatorModal } from './KeypadCalculatorModal'
 import { BarcodeScannerModal } from './BarcodeScannerModal'
 import { ReceiptScannerModal } from './ReceiptScannerModal'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 import {
   compareShopPrices,
   formatPrice,
@@ -285,6 +286,17 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
       isQuickAddCalcOpen
   )
   useBodyScrollLock(isAnyModalOpen)
+
+  // Hardware / browser Back button handlers (priority order: sub-modes < modals < confirmations)
+  useBackHandler(isReorderMode, () => setIsReorderMode(false), 30)
+  useBackHandler(showStoreSwitcherModal, () => setShowStoreSwitcherModal(false), 50)
+  useBackHandler(showTripSummary, () => setShowTripSummary(false), 50)
+  useBackHandler(Boolean(outOfStockItem), () => setOutOfStockItem(null), 50)
+  useBackHandler(Boolean(sizePickerItem), () => setSizePickerItem(null), 50)
+  useBackHandler(Boolean(itemMenuModal), () => setItemMenuModal(null), 50)
+  useBackHandler(showOptionsPopover, () => setShowOptionsPopover(false), 50)
+  useBackHandler(isQuickAddOpen, () => setIsQuickAddOpen(false), 50)
+  useBackHandler(Boolean(zeroQtyConfirmItem), () => setZeroQtyConfirmItem(null), 60)
 
   const handleSelectPackageOption = async (item: ShoppingItem, optionId: string) => {
     triggerHaptic(15)

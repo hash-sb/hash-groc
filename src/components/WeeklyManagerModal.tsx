@@ -15,6 +15,7 @@ import { useShopping } from '../context/ShoppingContext'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { matchesWordPrefix } from '../utils/search'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface WeeklyManagerModalProps {
   isOpen: boolean
@@ -42,6 +43,7 @@ export const WeeklyManagerModal: React.FC<WeeklyManagerModalProps> = ({
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null)
 
   useBodyScrollLock(isOpen)
+  useBackHandler(isOpen, onClose, 50)
 
   const neededCount = items.filter((i) => i.isNeeded).length
   const weeklyCount = items.filter((i) => i.isWeekly).length

@@ -28,6 +28,7 @@ import { KeypadCalculatorModal } from './KeypadCalculatorModal'
 import { doesItemMatchBarcode, appendBarcodeToItem, getItemBarcodes } from '../utils/barcode'
 import { matchesWordPrefix } from '../utils/search'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface ScannedProductOFF {
   barcode: string
@@ -132,6 +133,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
     useShopping()
 
   useBodyScrollLock(isOpen)
+  useBackHandler(isOpen, onClose, 65)
 
   const [scannerError, setScannerError] = useState<string | null>(null)
   const [isCameraActive, setIsCameraActive] = useState<boolean>(false)

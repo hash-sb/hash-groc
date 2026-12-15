@@ -28,6 +28,7 @@ import { BarcodeScannerModal } from './BarcodeScannerModal'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { matchesWordPrefix } from '../utils/search'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface AddModeViewProps {
   onOpenCreateModal: () => void
@@ -86,6 +87,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
   const [showOptionsPopover, setShowOptionsPopover] = useState<boolean>(false)
 
   useBodyScrollLock(showOptionsPopover)
+  useBackHandler(showOptionsPopover, () => setShowOptionsPopover(false), 50)
 
   // Category options guaranteeing 'Other' is present
   const categoryOptions = useMemo(() => {

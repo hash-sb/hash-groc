@@ -13,6 +13,7 @@ import type { Shop } from '../types'
 import { useShopping } from '../context/ShoppingContext'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface ShopManagerModalProps {
   onClose: () => void
@@ -62,6 +63,7 @@ export const ShopManagerModal: React.FC<ShopManagerModalProps> = ({ onClose }) =
 
   // Creation State
   useBodyScrollLock(true)
+  useBackHandler(true, onClose, 50)
   const [isCreatingNew, setIsCreatingNew] = useState(false)
   const [newName, setNewName] = useState('')
   const [newAisles, setNewAisles] = useState<string[]>([

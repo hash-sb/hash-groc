@@ -22,6 +22,7 @@ import { useShopping } from '../context/ShoppingContext'
 import { useAuth } from '../firebase/AuthContext'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface MenuDrawerProps {
   isOpen: boolean
@@ -67,6 +68,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   })
 
   useBodyScrollLock(isOpen)
+  useBackHandler(isOpen, onClose, 50)
 
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {

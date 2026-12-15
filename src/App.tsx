@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { LogOut } from 'lucide-react'
 import { AuthProvider } from './firebase/AuthContext'
 import { ShoppingProvider, useShopping } from './context/ShoppingContext'
 import { Navbar } from './components/Navbar'
@@ -15,17 +16,24 @@ import { UpgradeModal } from './components/UpgradeModal'
 import { ReceiptScannerModal } from './components/ReceiptScannerModal'
 import { ConfirmDialogProvider } from './components/ConfirmDialogModal'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { useBackNavigationRoot, useBackHandler } from './utils/backNavigation'
 import type { ShoppingItem } from './types'
 
 const AppContent: React.FC = () => {
   const {
     mode,
+    setMode,
     loading,
     isUpgradeModalOpen,
     closeUpgradeModal,
     upgradeTrigger,
     activateProTrial,
   } = useShopping()
+
+  const showExitToast = useBackNavigationRoot()
+
+  // Pressing Back from Shop or Prices mode returns to List mode instead of exiting the app
+  useBackHandler(mode !== 'add', () => setMode('add'), 10)
 
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<ShoppingItem | null>(null)
@@ -148,6 +156,20 @@ const AppContent: React.FC = () => {
           isOpen={isReceiptScannerOpen}
           onClose={() => setIsReceiptScannerOpen(false)}
         />
+      )}
+
+      {/* Accidental Back-Exit Prevention Toast */}
+      {showExitToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] pointer-events-none animate-in fade-in slide-in-from-bottom-3 duration-150 max-w-[92vw]"
+        >
+          <div className="bg-slate-900/95 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-2xl border border-slate-700/80 backdrop-blur-sm flex items-center gap-2 whitespace-nowrap">
+            <LogOut className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Press back again to exit HashGroc</span>
+          </div>
+        </div>
       )}
     </div>
   )

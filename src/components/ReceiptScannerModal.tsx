@@ -24,6 +24,7 @@ import {
 import { formatPrice } from '../utils/pricing'
 import { KeypadCalculatorModal } from './KeypadCalculatorModal'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface ReceiptScannerModalProps {
   isOpen: boolean
@@ -72,6 +73,14 @@ export const ReceiptScannerModal: React.FC<ReceiptScannerModalProps> = ({
 
   // Lock background body scrolling when modal is open to prevent underlying list from scrolling
   useBodyScrollLock(isOpen)
+  useBackHandler(
+    isOpen,
+    () => {
+      if (isSaving) return false
+      onClose()
+    },
+    60
+  )
 
   if (!isOpen) return null
 

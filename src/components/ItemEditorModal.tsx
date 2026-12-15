@@ -28,6 +28,7 @@ import { BarcodeScannerModal } from './BarcodeScannerModal'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { getItemBarcodes } from '../utils/barcode'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 interface ItemEditorModalProps {
   item?: ShoppingItem | null
   initialShopId?: string
@@ -57,6 +58,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
   const { confirm } = useConfirmDialog()
 
   useBodyScrollLock(true)
+  useBackHandler(true, onClose, 50)
 
   // Always reference the live item from context to ensure the modal shows the exact quantity from the List
   const liveItem = useMemo(() => {
@@ -729,6 +731,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
 
   // Aisle / Location modal window state
   const [isAisleModalOpen, setIsAisleModalOpen] = useState(false)
+  useBackHandler(isAisleModalOpen, () => setIsAisleModalOpen(false), 70)
 
   // Calculator modal state for quantity, price, and size
   const [calcModal, setCalcModal] = useState<{

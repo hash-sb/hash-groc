@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useShopping } from '../context/ShoppingContext'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 export type UpgradeTrigger = 'household' | 'store_limit' | 'general' | 'receipt'
 
@@ -63,6 +64,22 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   const [justActivated, setJustActivated] = useState(false)
 
   useBodyScrollLock(isOpen)
+  useBackHandler(
+    isOpen,
+    () => {
+      if (isLoading) return false
+      onClose()
+    },
+    50
+  )
+  useBackHandler(
+    isOpen && showCancelConfirm,
+    () => {
+      if (isLoading) return false
+      setShowCancelConfirm(false)
+    },
+    60
+  )
 
   // Reset internal states when closed
   useEffect(() => {

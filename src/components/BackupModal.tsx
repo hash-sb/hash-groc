@@ -18,6 +18,7 @@ import {
 import { useShopping } from '../context/ShoppingContext'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface BackupModalProps {
   onClose: () => void
@@ -40,6 +41,7 @@ interface ParsedBackupInfo {
 
 export const BackupModal: React.FC<BackupModalProps> = ({ onClose }) => {
   useBodyScrollLock(true)
+  useBackHandler(true, onClose, 50)
   const { items, shops, categories, receipts, household, exportBackupData, exportToCSV, importBackupData } =
     useShopping()
   const { confirm, showAlert } = useConfirmDialog()

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { X, Delete, Sparkles, Scale, Check } from 'lucide-react'
 import { formatPrice, formatUnitPrice } from '../utils/pricing'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 export interface KeypadCalculatorModalProps {
   isOpen: boolean
@@ -33,6 +34,7 @@ export const KeypadCalculatorModal: React.FC<KeypadCalculatorModalProps> = ({
   onApply,
 }) => {
   useBodyScrollLock(isOpen)
+  useBackHandler(isOpen, onClose, 70)
 
   const triggerHaptic = (ms: number = 10) => {
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {

@@ -17,6 +17,7 @@ import {
 } from '../firebase/config'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface FirebaseConfigModalProps {
   onClose: () => void
@@ -24,6 +25,7 @@ interface FirebaseConfigModalProps {
 
 export const FirebaseConfigModal: React.FC<FirebaseConfigModalProps> = ({ onClose }) => {
   useBodyScrollLock(true)
+  useBackHandler(true, onClose, 50)
   const { confirm } = useConfirmDialog()
   const current = getStoredFirebaseConfig()
   const [apiKey, setApiKey] = useState(current?.apiKey || '')

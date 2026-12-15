@@ -16,6 +16,7 @@ import { useShopping } from '../context/ShoppingContext'
 import { useAuth } from '../firebase/AuthContext'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { useBodyScrollLock } from '../utils/scrollLock'
+import { useBackHandler } from '../utils/backNavigation'
 
 interface HouseholdModalProps {
   onClose: () => void
@@ -23,6 +24,7 @@ interface HouseholdModalProps {
 
 export const HouseholdModal: React.FC<HouseholdModalProps> = ({ onClose }) => {
   useBodyScrollLock(true)
+  useBackHandler(true, onClose, 50)
   const {
     household,
     joinHouseholdByCode,
