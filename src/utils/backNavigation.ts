@@ -2,11 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 
 export type BackHandlerCallback = () => boolean | void
 
+interface CloseWatcherLike {
+  oncancel: ((event: Event) => void) | null
+  onclose: ((event: Event) => void) | null
+  close(): void
+  destroy(): void
+}
+
+type CloseWatcherConstructor = new () => CloseWatcherLike
+
 interface RegisteredHandler {
   id: number
   seq: number
   priority: number
   onBackRef: { current: BackHandlerCallback }
+  watcher?: CloseWatcherLike | null
 }
 
 interface GuardHistoryState {
@@ -20,25 +30,53 @@ const EXIT_WARNING_DURATION_MS = 2500
 
 let isInitialized = false
 let mountRefCount = 0
+let useCloseWatcherEngine = false
 
-// Current browser history depth within this app (0 = true root/exit entry)
+// CloseWatcher engine state (Android Chrome 120+ & Android Installed PWAs)
+let homeWatcher: CloseWatcherLike | null = null
+let lastHandlerClosedAt = 0
+
+// History API engine state (Desktop browsers, iOS Safari, Firefox, older browsers)
 let currentDepth = 0
-// Number of user-gesture-backed (guaranteed non-skippable in Chrome) entries strictly below currentDepth
 let guaranteedDepth = 0
-// Set true on pointerdown/touchstart/keydown, consumed when a gesture-backed entry is pushed
 let hasPendingGesture = false
+let rewindingToZero = false
+let rewindSafetyTimer: ReturnType<typeof setTimeout> | null = null
 
 let nextHandlerId = 1
 let nextSeq = 1
-
-let rewindingToZero = false
-let rewindSafetyTimer: ReturnType<typeof setTimeout> | null = null
 
 let exitPending = false
 let exitTimer: ReturnType<typeof setTimeout> | null = null
 
 const handlers: RegisteredHandler[] = []
 const exitListeners = new Set<(visible: boolean) => void>()
+
+function getCloseWatcherCtor(): CloseWatcherConstructor | null {
+  if (typeof window === 'undefined') return null
+  const ctor = (window as unknown as { CloseWatcher?: CloseWatcherConstructor }).CloseWatcher
+  return typeof ctor === 'function' ? ctor : null
+}
+
+/**
+ * Use the native W3C CloseWatcher API on Android Chrome / Android Installed PWAs (Chrome 120+),
+ * where it integrates directly with Android's hardware Back button & Predictive Back gesture
+ * without being skipped by Chrome's History Manipulation Intervention.
+ *
+ * On desktop browsers, keep the History API engine so clicking the browser Back button works
+ * naturally while pressing Escape on the home screen doesn't trigger the exit toast.
+ */
+function detectUseCloseWatcherEngine(): boolean {
+  if (!getCloseWatcherCtor()) return false
+  if (typeof window === 'undefined') return false
+  const isStandalone =
+    Boolean(window.matchMedia?.('(display-mode: standalone)').matches) ||
+    Boolean(window.matchMedia?.('(display-mode: minimal-ui)').matches) ||
+    Boolean(window.matchMedia?.('(display-mode: fullscreen)').matches)
+  const isCoarsePointer = Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  const isAndroid = /Android/i.test(navigator.userAgent || '')
+  return isStandalone || isCoarsePointer || isAndroid
+}
 
 function triggerSubtleHaptic(ms = 15): void {
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -71,6 +109,114 @@ export function dismissExitWarning(): void {
   }
 }
 
+// ============================================================================
+// Engine 1: Native CloseWatcher Engine (Android Chrome & Android PWAs)
+// ============================================================================
+
+function destroyHomeWatcher(): void {
+  if (homeWatcher) {
+    const w = homeWatcher
+    homeWatcher = null
+    try {
+      w.destroy()
+    } catch {
+      // Ignore already-closed watcher errors
+    }
+  }
+}
+
+function armHomeWatcher(): void {
+  if (!isInitialized || !useCloseWatcherEngine) return
+  if (homeWatcher || exitPending) return
+
+  const Ctor = getCloseWatcherCtor()
+  if (!Ctor) return
+
+  try {
+    const watcher = new Ctor()
+    watcher.onclose = () => {
+      if (homeWatcher !== watcher) return
+      homeWatcher = null
+
+      // If a modal/view watcher was grouped with homeWatcher and JUST closed on the same Back
+      // press, suppress the exit toast and immediately re-arm homeWatcher as a fresh free group.
+      if (handlers.length > 0 || Date.now() - lastHandlerClosedAt < 120) {
+        setTimeout(() => {
+          if (isInitialized && !exitPending && !homeWatcher) {
+            armHomeWatcher()
+          }
+        }, 0)
+        return
+      }
+
+      // User pressed Back on the Home Screen (List view):
+      // Show "Press back again to exit HashGroc". Because homeWatcher is now null and 0 watchers
+      // remain active, a 2nd Back press within 2.5s exits the Android PWA natively!
+      showExitWarning()
+    }
+    homeWatcher = watcher
+  } catch {
+    // Ignore restricted CloseWatcher environments
+  }
+}
+
+function attachWatcherToEntry(entry: RegisteredHandler): void {
+  if (!isInitialized || !useCloseWatcherEngine) return
+  if (handlers.indexOf(entry) === -1) return
+
+  // Ensure homeWatcher is always armed underneath (Group #1) before pushing a modal watcher
+  if (!homeWatcher) {
+    dismissExitWarning()
+    armHomeWatcher()
+  }
+
+  const Ctor = getCloseWatcherCtor()
+  if (!Ctor) return
+
+  try {
+    const watcher = new Ctor()
+    watcher.onclose = () => {
+      if (entry.watcher !== watcher) return
+      entry.watcher = null
+      lastHandlerClosedAt = Date.now()
+      triggerSubtleHaptic(12)
+
+      const result = entry.onBackRef.current()
+      if (result === false) {
+        // Handler blocked closing (e.g. actively saving) — re-attach watcher cleanly
+        setTimeout(() => {
+          attachWatcherToEntry(entry)
+        }, 0)
+        return
+      }
+
+      const idx = handlers.indexOf(entry)
+      if (idx !== -1) {
+        handlers.splice(idx, 1)
+      }
+    }
+    entry.watcher = watcher
+  } catch {
+    // Ignore restricted CloseWatcher environments
+  }
+}
+
+function destroyEntryWatcher(entry: RegisteredHandler): void {
+  if (entry.watcher) {
+    const w = entry.watcher
+    entry.watcher = null
+    try {
+      w.destroy()
+    } catch {
+      // Ignore already-closed watcher errors
+    }
+  }
+}
+
+// ============================================================================
+// Engine 2: History API Engine (Desktop, iOS Safari, Firefox, Chrome < 120)
+// ============================================================================
+
 function hasActiveUserGesture(): boolean {
   if (typeof navigator === 'undefined') return false
   const nav = navigator as Navigator & {
@@ -83,12 +229,11 @@ function hasActiveUserGesture(): boolean {
 }
 
 function getTargetGuaranteedDepth(): number {
-  // Always keep 1 guaranteed Home Exit Guard entry + 1 guaranteed entry per open view/modal
   return 1 + handlers.length
 }
 
 function pushHistoryEntry(isGuaranteedByUserGesture: boolean): void {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || useCloseWatcherEngine) return
   const nextDepth = currentDepth + 1
   const nextState: GuardHistoryState = {
     __hgApp: GUARD_APP_KEY,
@@ -106,13 +251,8 @@ function pushHistoryEntry(isGuaranteedByUserGesture: boolean): void {
   }
 }
 
-/**
- * Ensures we have enough user-gesture-backed history entries for all open views/modals plus the
- * Home "Press back again to exit" guard. Pushes at most ONE entry per user gesture so Chromium's
- * History Manipulation Intervention never marks entries as skippable.
- */
 function syncHistoryForGesture(): void {
-  if (!isInitialized || typeof window === 'undefined') return
+  if (!isInitialized || useCloseWatcherEngine || typeof window === 'undefined') return
   if (rewindingToZero || exitPending) return
   if (!hasPendingGesture) return
 
@@ -121,63 +261,6 @@ function syncHistoryForGesture(): void {
   if (!hasActiveUserGesture()) return
 
   pushHistoryEntry(true)
-}
-
-function showExitWarning(): void {
-  if (exitTimer) {
-    clearTimeout(exitTimer)
-  }
-  exitPending = true
-  triggerSubtleHaptic(20)
-  notifyExitListeners(true)
-  exitTimer = setTimeout(() => {
-    exitTimer = null
-    exitPending = false
-    notifyExitListeners(false)
-    // Re-arm a soft guard after the exit window expires so subsequent accidental Back presses
-    // are caught again (and promoted to non-skippable on the next tap).
-    if (isInitialized && !rewindingToZero && currentDepth === 0) {
-      pushHistoryEntry(false)
-    }
-  }, EXIT_WARNING_DURATION_MS)
-}
-
-function handleGestureStart(): void {
-  hasPendingGesture = true
-  if (exitPending) {
-    dismissExitWarning()
-  }
-}
-
-function handleUserInteractionEnd(): void {
-  if (exitPending) {
-    dismissExitWarning()
-  }
-  syncHistoryForGesture()
-}
-
-function handleKeyDown(e: KeyboardEvent): void {
-  if (
-    e.key === 'Shift' ||
-    e.key === 'Control' ||
-    e.key === 'Alt' ||
-    e.key === 'Meta' ||
-    e.key === 'Escape' ||
-    e.key === 'BrowserBack'
-  ) {
-    return
-  }
-  hasPendingGesture = true
-  if (exitPending) {
-    dismissExitWarning()
-  }
-  syncHistoryForGesture()
-}
-
-function handlePageShow(event: PageTransitionEvent): void {
-  if (event.persisted && isInitialized && currentDepth === 0 && !exitPending) {
-    pushHistoryEntry(false)
-  }
 }
 
 function pickTopHandler(): RegisteredHandler | null {
@@ -196,9 +279,9 @@ function pickTopHandler(): RegisteredHandler | null {
 }
 
 function handlePopState(event: PopStateEvent): void {
+  if (useCloseWatcherEngine) return
   const state = (event.state || null) as GuardHistoryState | null
 
-  // Complete internal rewind back down to depth 0 without re-triggering handlers
   if (rewindingToZero) {
     rewindingToZero = false
     if (rewindSafetyTimer) {
@@ -214,7 +297,6 @@ function handlePopState(event: PopStateEvent): void {
     return
   }
 
-  // Ignore history entries belonging to external pages
   if (!state || state.__hgApp !== GUARD_APP_KEY || typeof state.__hgDepth !== 'number') {
     return
   }
@@ -223,7 +305,6 @@ function handlePopState(event: PopStateEvent): void {
   const newDepth = state.__hgDepth
   currentDepth = newDepth
 
-  // Ignore browser Forward navigation
   if (newDepth >= prevDepth) {
     return
   }
@@ -231,19 +312,16 @@ function handlePopState(event: PopStateEvent): void {
   const stepsBack = prevDepth - newDepth
   guaranteedDepth = Math.max(0, Math.min(newDepth, guaranteedDepth - stepsBack))
 
-  // Safety exit: if user pressed Back a 2nd time while exit toast is active, exit immediately
   if (exitPending) {
     dismissExitWarning()
     window.history.go(-(currentDepth + 1))
     return
   }
 
-  // 1. If any modal, drawer, bottom sheet, or secondary mode is open, close ONLY the topmost one
   const top = pickTopHandler()
   if (top) {
     triggerSubtleHaptic(12)
     const result = top.onBackRef.current()
-    // Remove immediately unless the handler explicitly returned `false` (e.g. busy saving)
     if (result !== false) {
       const idx = handlers.indexOf(top)
       if (idx !== -1) {
@@ -253,8 +331,6 @@ function handlePopState(event: PopStateEvent): void {
     return
   }
 
-  // 2. Already on the Home Screen (List view) with no overlays open:
-  // Show "Press back again to exit HashGroc" toast and rewind pointer to depth 0 so a 2nd Back exits natively.
   showExitWarning()
   if (currentDepth > 0) {
     rewindingToZero = true
@@ -267,49 +343,155 @@ function handlePopState(event: PopStateEvent): void {
   }
 }
 
+// ============================================================================
+// Shared Exit Toast & Interaction Lifecycle
+// ============================================================================
+
+function showExitWarning(): void {
+  if (exitTimer) {
+    clearTimeout(exitTimer)
+  }
+  exitPending = true
+  triggerSubtleHaptic(20)
+  notifyExitListeners(true)
+  exitTimer = setTimeout(() => {
+    exitTimer = null
+    exitPending = false
+    notifyExitListeners(false)
+
+    if (!isInitialized) return
+    if (useCloseWatcherEngine) {
+      // Re-arm the free root CloseWatcher once the 2.5s exit window expires
+      armHomeWatcher()
+    } else if (!rewindingToZero && currentDepth === 0) {
+      pushHistoryEntry(false)
+    }
+  }, EXIT_WARNING_DURATION_MS)
+}
+
+function handleGestureStart(): void {
+  hasPendingGesture = true
+  if (exitPending) {
+    dismissExitWarning()
+    if (useCloseWatcherEngine) {
+      armHomeWatcher()
+    }
+  } else if (useCloseWatcherEngine && !homeWatcher) {
+    armHomeWatcher()
+  }
+}
+
+function handleUserInteractionEnd(): void {
+  if (exitPending) {
+    dismissExitWarning()
+  }
+  if (useCloseWatcherEngine) {
+    if (!homeWatcher) {
+      armHomeWatcher()
+    }
+  } else {
+    syncHistoryForGesture()
+  }
+}
+
+function handleKeyDown(e: KeyboardEvent): void {
+  if (
+    e.key === 'Shift' ||
+    e.key === 'Control' ||
+    e.key === 'Alt' ||
+    e.key === 'Meta' ||
+    e.key === 'Escape' ||
+    e.key === 'BrowserBack'
+  ) {
+    return
+  }
+  hasPendingGesture = true
+  if (exitPending) {
+    dismissExitWarning()
+  }
+  if (useCloseWatcherEngine) {
+    if (!homeWatcher) {
+      armHomeWatcher()
+    }
+  } else {
+    syncHistoryForGesture()
+  }
+}
+
+function handleVisibilityChange(): void {
+  if (typeof document === 'undefined' || document.hidden || !isInitialized) return
+  if (exitPending) return
+  if (useCloseWatcherEngine) {
+    // When user re-opens a minimized Android PWA from the Home Screen, re-arm the root guard
+    if (!homeWatcher) {
+      armHomeWatcher()
+    }
+  } else if (!rewindingToZero && currentDepth === 0) {
+    pushHistoryEntry(false)
+  }
+}
+
+function handlePageShow(event: PageTransitionEvent): void {
+  if (!event.persisted || !isInitialized || exitPending) return
+  if (useCloseWatcherEngine) {
+    if (!homeWatcher) {
+      armHomeWatcher()
+    }
+  } else if (currentDepth === 0) {
+    pushHistoryEntry(false)
+  }
+}
+
 function mountBackNavigation(): void {
   if (typeof window === 'undefined') return
   mountRefCount += 1
   if (isInitialized) return
 
   isInitialized = true
+  useCloseWatcherEngine = detectUseCloseWatcherEngine()
   hasPendingGesture = false
   rewindingToZero = false
+  lastHandlerClosedAt = 0
 
-  // Reuse existing HashGroc history depth if remounting (StrictMode or page reload)
-  // so we never stack orphaned root entries behind depth 0.
-  try {
-    const existingState =
-      window.history.state && typeof window.history.state === 'object'
-        ? (window.history.state as GuardHistoryState)
-        : null
+  if (useCloseWatcherEngine) {
+    // Native Android Chrome / PWA engine: zero history pollution, works even before first tap
+    armHomeWatcher()
+  } else {
+    // History API fallback engine: reuse existing depth across StrictMode / reloads
+    try {
+      const existingState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as GuardHistoryState)
+          : null
 
-    if (
-      existingState &&
-      existingState.__hgApp === GUARD_APP_KEY &&
-      typeof existingState.__hgDepth === 'number'
-    ) {
-      currentDepth = existingState.__hgDepth
-      guaranteedDepth = 0
-      if (currentDepth === 0) {
+      if (
+        existingState &&
+        existingState.__hgApp === GUARD_APP_KEY &&
+        typeof existingState.__hgDepth === 'number'
+      ) {
+        currentDepth = existingState.__hgDepth
+        guaranteedDepth = 0
+        if (currentDepth === 0) {
+          pushHistoryEntry(false)
+        }
+      } else {
+        currentDepth = 0
+        guaranteedDepth = 0
+        window.history.replaceState(
+          { ...(existingState || {}), __hgApp: GUARD_APP_KEY, __hgDepth: 0 },
+          '',
+          window.location.href
+        )
         pushHistoryEntry(false)
       }
-    } else {
-      currentDepth = 0
-      guaranteedDepth = 0
-      window.history.replaceState(
-        { ...(existingState || {}), __hgApp: GUARD_APP_KEY, __hgDepth: 0 },
-        '',
-        window.location.href
-      )
-      pushHistoryEntry(false)
+    } catch {
+      // Ignore restricted history contexts
     }
-  } catch {
-    // Ignore restricted history contexts
+    window.addEventListener('popstate', handlePopState)
   }
 
-  window.addEventListener('popstate', handlePopState)
   window.addEventListener('pageshow', handlePageShow)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   window.addEventListener('pointerdown', handleGestureStart, { capture: true, passive: true })
   window.addEventListener('touchstart', handleGestureStart, { capture: true, passive: true })
   window.addEventListener('pointerup', handleUserInteractionEnd, { capture: true, passive: true })
@@ -325,12 +507,15 @@ function unmountBackNavigation(): void {
 
   isInitialized = false
   dismissExitWarning()
+  destroyHomeWatcher()
+
   if (rewindSafetyTimer) {
     clearTimeout(rewindSafetyTimer)
     rewindSafetyTimer = null
   }
   window.removeEventListener('popstate', handlePopState)
   window.removeEventListener('pageshow', handlePageShow)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('pointerdown', handleGestureStart, { capture: true })
   window.removeEventListener('touchstart', handleGestureStart, { capture: true })
   window.removeEventListener('pointerup', handleUserInteractionEnd, { capture: true })
@@ -341,7 +526,7 @@ function unmountBackNavigation(): void {
 
 /**
  * Root hook mounted once in App.tsx.
- * Initializes the browser Back-button guard and returns whether the exit warning toast is visible.
+ * Initializes the Back-button guard and returns whether the exit warning toast is visible.
  */
 export function useBackNavigationRoot(): boolean {
   const [showExitToast, setShowExitToast] = useState(false)
@@ -390,10 +575,13 @@ export function useBackHandler(
       seq: nextSeq++,
       priority,
       onBackRef,
+      watcher: null,
     }
     handlers.push(entry)
 
-    if (hasPendingGesture && hasActiveUserGesture()) {
+    if (useCloseWatcherEngine) {
+      attachWatcherToEntry(entry)
+    } else if (hasPendingGesture && hasActiveUserGesture()) {
       syncHistoryForGesture()
     } else if (
       isInitialized &&
@@ -401,11 +589,11 @@ export function useBackHandler(
       !exitPending &&
       currentDepth < getTargetGuaranteedDepth()
     ) {
-      // Fallback for modals opened asynchronously (e.g. after camera barcode scan or gallery return)
       pushHistoryEntry(false)
     }
 
     return () => {
+      destroyEntryWatcher(entry)
       const idx = handlers.indexOf(entry)
       if (idx !== -1) {
         handlers.splice(idx, 1)
