@@ -99,6 +99,8 @@ interface ShoppingContextType {
   categoryOrder: string[]
   hiddenCategories: string[]
   addCategory: (newCategory: string) => Promise<void>
+  renameCategory: (oldName: string, newName: string) => Promise<void>
+  deleteCategory: (categoryName: string, fallbackCategory?: string) => Promise<void>
   setCategoryOrder: (order: string[]) => Promise<void>
   resetCategoryOrder: () => Promise<void>
   toggleCategoryHidden: (category: string) => Promise<void>
@@ -690,10 +692,11 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }
 
-  // Combined categories (honors user's custom categoryOrder when configured)
+  // Combined categories (honors user's custom categoryOrder when configured,
+  // and does not resurrect built-in defaults once customCategories has been customized)
   const categories = useMemo(() => {
-    const set = new Set<string>(DEFAULT_CATEGORIES)
-    customCategories.forEach((c) => set.add(c))
+    const baseCats = customCategories.length > 0 ? customCategories : DEFAULT_CATEGORIES
+    const set = new Set<string>(baseCats)
     items.forEach((i) => {
       if (i.category) set.add(i.category)
     })
@@ -706,9 +709,10 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const addCategory = async (newCat: string) => {
     const trimmed = newCat.trim()
-    if (!trimmed || categories.includes(trimmed)) return
+    if (!trimmed || categories.some((c) => c.trim().toLowerCase() === trimmed.toLowerCase())) return
 
-    const updated = [...customCategories, trimmed]
+    const baseCats = customCategories.length > 0 ? customCategories : categories
+    const updated = [...baseCats, trimmed]
     setCustomCategories(updated)
 
     if (isConfigured && db) {
@@ -719,6 +723,180 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       )
     } else {
       persistLocally(undefined, undefined, updated)
+    }
+  }
+
+  const renameCategory = async (oldName: string, newName: string) => {
+    const oldTrimmed = oldName.trim()
+    const newTrimmed = newName.trim()
+    if (!oldTrimmed || !newTrimmed) return
+    if (oldTrimmed === newTrimmed) return
+
+    const oldLower = oldTrimmed.toLowerCase()
+    const existingTarget = categories.find(
+      (c) => c.trim().toLowerCase() === newTrimmed.toLowerCase() && c.trim().toLowerCase() !== oldLower
+    )
+    // If renaming to an existing category (case-insensitive), merge into its canonical casing
+    const canonicalNew = existingTarget || newTrimmed
+
+    // 1. Update customCategories list (seeded from all current categories so defaults don't vanish or zombie back)
+    const baseCats = Array.from(new Set([...(customCategories.length > 0 ? customCategories : categories), ...categories]))
+    const updatedCats: string[] = []
+    const seenCats = new Set<string>()
+    baseCats.forEach((c) => {
+      const next = c.trim().toLowerCase() === oldLower ? canonicalNew : c
+      const key = next.trim().toLowerCase()
+      if (!seenCats.has(key)) {
+        seenCats.add(key)
+        updatedCats.push(next)
+      }
+    })
+    if (!seenCats.has(canonicalNew.trim().toLowerCase())) {
+      updatedCats.push(canonicalNew)
+    }
+
+    // 2. Preserve sort position in categoryOrder (deduping if merging)
+    const updatedOrder: string[] = []
+    const seenOrder = new Set<string>()
+    categoryOrder.forEach((c) => {
+      const next = c.trim().toLowerCase() === oldLower ? canonicalNew : c
+      const key = next.trim().toLowerCase()
+      if (!seenOrder.has(key)) {
+        seenOrder.add(key)
+        updatedOrder.push(next)
+      }
+    })
+
+    // 3. Preserve hidden status in hiddenCategories (deduping if merging)
+    const updatedHidden: string[] = []
+    const seenHidden = new Set<string>()
+    hiddenCategories.forEach((c) => {
+      const next = c.trim().toLowerCase() === oldLower ? canonicalNew : c
+      const key = next.trim().toLowerCase()
+      if (!seenHidden.has(key)) {
+        seenHidden.add(key)
+        updatedHidden.push(next)
+      }
+    })
+
+    // 4. Reassign every item in oldName -> canonicalNew
+    const now = Date.now()
+    const affectedItems = items.filter((it) => (it.category || 'Other').trim().toLowerCase() === oldLower)
+
+    setCustomCategories(updatedCats)
+    setCategoryOrderState(updatedOrder)
+    setHiddenCategoriesState(updatedHidden)
+    localStorage.setItem(STORAGE_KEY_CUSTOM_CATS, JSON.stringify(updatedCats))
+    localStorage.setItem(STORAGE_KEY_CAT_ORDER, JSON.stringify(updatedOrder))
+    localStorage.setItem(STORAGE_KEY_HIDDEN_CATS, JSON.stringify(updatedHidden))
+    setHousehold((prev) => ({
+      ...prev,
+      customCategories: updatedCats,
+      categoryOrder: updatedOrder,
+      hiddenCategories: updatedHidden,
+    }))
+
+    if (isConfigured && db) {
+      const hhDocRef = doc(db, 'households', household.id)
+      await setDoc(
+        hhDocRef,
+        {
+          customCategories: updatedCats,
+          categoryOrder: updatedOrder,
+          hiddenCategories: updatedHidden,
+        },
+        { merge: true }
+      )
+
+      const CHUNK_SIZE = 400
+      for (let i = 0; i < affectedItems.length; i += CHUNK_SIZE) {
+        const chunk = affectedItems.slice(i, i + CHUNK_SIZE)
+        const batch = writeBatch(db)
+        chunk.forEach((item) => {
+          const itemRef = doc(db!, 'households', household.id, 'items', item.id)
+          batch.update(itemRef, { category: canonicalNew, updatedAt: now })
+        })
+        await batch.commit()
+      }
+    } else {
+      const updatedItems = items.map((item) =>
+        (item.category || 'Other').trim().toLowerCase() === oldLower
+          ? { ...item, category: canonicalNew, updatedAt: now }
+          : item
+      )
+      setItems(updatedItems)
+      persistLocally(undefined, updatedItems, updatedCats)
+    }
+  }
+
+  const deleteCategory = async (categoryName: string, fallbackCategory?: string) => {
+    const targetTrimmed = categoryName.trim()
+    if (!targetTrimmed) return
+    const targetLower = targetTrimmed.toLowerCase()
+
+    const remainingCats = categories.filter((c) => c.trim().toLowerCase() !== targetLower)
+    if (remainingCats.length === 0) return // Guard: keep at least one category
+
+    const destination =
+      (fallbackCategory && remainingCats.find((c) => c.trim().toLowerCase() === fallbackCategory.trim().toLowerCase())) ||
+      remainingCats.find((c) => c.trim().toLowerCase() === 'other') ||
+      remainingCats[0]
+
+    const baseCats = Array.from(new Set([...(customCategories.length > 0 ? customCategories : categories), ...categories]))
+    const updatedCats = baseCats.filter((c) => c.trim().toLowerCase() !== targetLower)
+    if (!updatedCats.some((c) => c.trim().toLowerCase() === destination.trim().toLowerCase())) {
+      updatedCats.push(destination)
+    }
+
+    const updatedOrder = categoryOrder.filter((c) => c.trim().toLowerCase() !== targetLower)
+    const updatedHidden = hiddenCategories.filter((c) => c.trim().toLowerCase() !== targetLower)
+
+    const now = Date.now()
+    const affectedItems = items.filter((it) => (it.category || 'Other').trim().toLowerCase() === targetLower)
+
+    setCustomCategories(updatedCats)
+    setCategoryOrderState(updatedOrder)
+    setHiddenCategoriesState(updatedHidden)
+    localStorage.setItem(STORAGE_KEY_CUSTOM_CATS, JSON.stringify(updatedCats))
+    localStorage.setItem(STORAGE_KEY_CAT_ORDER, JSON.stringify(updatedOrder))
+    localStorage.setItem(STORAGE_KEY_HIDDEN_CATS, JSON.stringify(updatedHidden))
+    setHousehold((prev) => ({
+      ...prev,
+      customCategories: updatedCats,
+      categoryOrder: updatedOrder,
+      hiddenCategories: updatedHidden,
+    }))
+
+    if (isConfigured && db) {
+      const hhDocRef = doc(db, 'households', household.id)
+      await setDoc(
+        hhDocRef,
+        {
+          customCategories: updatedCats,
+          categoryOrder: updatedOrder,
+          hiddenCategories: updatedHidden,
+        },
+        { merge: true }
+      )
+
+      const CHUNK_SIZE = 400
+      for (let i = 0; i < affectedItems.length; i += CHUNK_SIZE) {
+        const chunk = affectedItems.slice(i, i + CHUNK_SIZE)
+        const batch = writeBatch(db)
+        chunk.forEach((item) => {
+          const itemRef = doc(db!, 'households', household.id, 'items', item.id)
+          batch.update(itemRef, { category: destination, updatedAt: now })
+        })
+        await batch.commit()
+      }
+    } else {
+      const updatedItems = items.map((item) =>
+        (item.category || 'Other').trim().toLowerCase() === targetLower
+          ? { ...item, category: destination, updatedAt: now }
+          : item
+      )
+      setItems(updatedItems)
+      persistLocally(undefined, updatedItems, updatedCats)
     }
   }
 
@@ -2014,6 +2192,8 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       deleteReceipt,
       clearAllReceipts,
       addCategory,
+      renameCategory,
+      deleteCategory,
       setCategoryOrder,
       resetCategoryOrder,
       toggleCategoryHidden,

@@ -67,7 +67,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
   const [activeTab, setActiveTab] = useState<'all' | 'needed' | 'weekly'>('all')
   const [quickInput, setQuickInput] = useState('')
   const [quickCategory, setQuickCategory] = useState<string>(() => {
-    return categories.find((c) => c.toLowerCase() === 'other') || 'Other'
+    return categories.find((c) => c.toLowerCase() === 'other') || categories[0] || 'Other'
   })
   const [quickQuantity, setQuickQuantity] = useState<number>(1)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
@@ -97,11 +97,19 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
   useBodyScrollLock(showOptionsPopover)
   useBackHandler(showOptionsPopover, () => setShowOptionsPopover(false), 50)
 
-  // Category options guaranteeing 'Other' is present
+  // Active categories list (reflects renames, deletes, and custom order)
   const categoryOptions = useMemo(() => {
-    if (categories.some((c) => c.toLowerCase() === 'other')) return categories
-    return [...categories, 'Other']
+    return categories.length > 0 ? categories : ['Other']
   }, [categories])
+
+  // Keep quickCategory valid if its category was renamed or deleted
+  useEffect(() => {
+    if (!categoryOptions.includes(quickCategory)) {
+      setQuickCategory(
+        categoryOptions.find((c) => c.toLowerCase() === 'other') || categoryOptions[0] || 'Other'
+      )
+    }
+  }, [categoryOptions, quickCategory])
 
   // Calculator modal for list mode quantity editing
   const [calcItem, setCalcItem] = useState<ShoppingItem | null>(null)
@@ -240,12 +248,14 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
     triggerHaptic(30)
     // If already exists in catalog, update existing item to needed rather than duplicating
     const existing = items.find((i) => i.name.trim().toLowerCase() === trimmed.toLowerCase())
-    const categoryToUse = quickCategory || 'Other'
+    const categoryToUse = quickCategory || categoryOptions[0] || 'Other'
     const addedQty = quickQuantity
 
     setQuickInput('')
     setQuickQuantity(1)
-    setQuickCategory(categories.find((c) => c.toLowerCase() === 'other') || 'Other')
+    setQuickCategory(
+      categoryOptions.find((c) => c.toLowerCase() === 'other') || categoryOptions[0] || 'Other'
+    )
     focusSearch()
 
     if (existing) {
