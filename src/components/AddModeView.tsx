@@ -19,14 +19,19 @@ import {
   FileText,
   Tag,
   Barcode,
+  ArrowUpDown,
+  EyeOff,
+  Layers,
 } from 'lucide-react'
 import type { ShoppingItem } from '../types'
 import { useShopping } from '../context/ShoppingContext'
 import { WeeklyManagerModal } from './WeeklyManagerModal'
+import { CategoryManagerModal } from './CategoryManagerModal'
 import { KeypadCalculatorModal } from './KeypadCalculatorModal'
 import { BarcodeScannerModal } from './BarcodeScannerModal'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { matchesWordPrefix } from '../utils/search'
+import { sortCategoryNames, isCategoryHidden } from '../utils/categories'
 import { useBodyScrollLock } from '../utils/scrollLock'
 import { useBackHandler } from '../utils/backNavigation'
 
@@ -42,6 +47,8 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
   const {
     items,
     categories,
+    categoryOrder,
+    hiddenCategories,
     changeItemQuantity,
     updateItem,
     quickAddItem,
@@ -73,6 +80,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
   }
   const [templateSavedFeedback, setTemplateSavedFeedback] = useState(false)
   const [isWeeklyManagerOpen, setIsWeeklyManagerOpen] = useState(false)
+  const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false)
   const [weeklyBannerMessage, setWeeklyBannerMessage] = useState<{
     text: string
     count: number
@@ -279,8 +287,12 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
     })
   }, [items, activeTab, quickInput])
 
-  // Group items by category, with unchecked items sorted to bottom of each category if option checked
-  const categorizedGroups = useMemo(() => {
+  const isSearching = quickInput.trim().length > 0
+
+  // Group items by category, honoring custom categoryOrder & hiddenCategories
+  // Hidden categories stay hidden on All/Weekly while browsing, but ALWAYS appear when searching
+  // (and any actively needed items in hidden categories still show on the Buy tab)
+  const { categorizedGroups, hiddenGroupsSummary } = useMemo(() => {
     const groups: Record<string, { needed: ShoppingItem[]; unneeded: ShoppingItem[] }> = {}
     const query = quickInput.trim().toLowerCase()
 
@@ -296,10 +308,28 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
       }
     })
 
-    const sortedCats = Object.keys(groups).sort((a, b) => a.localeCompare(b))
+    const sortedCats = sortCategoryNames(Object.keys(groups), categoryOrder)
+    const shouldHideCategories = !query && activeTab !== 'needed'
+    const hiddenCatNames: string[] = []
+    let hiddenItemCount = 0
 
-    return sortedCats.map((cat) => {
+    const visibleGroups: Array<{
+      category: string
+      items: ShoppingItem[]
+      neededCount: number
+      totalCount: number
+      isHiddenCategory: boolean
+    }> = []
+
+    sortedCats.forEach((cat) => {
       const { needed, unneeded } = groups[cat]
+      const catIsHidden = isCategoryHidden(cat, hiddenCategories)
+
+      if (shouldHideCategories && catIsHidden) {
+        hiddenCatNames.push(cat)
+        hiddenItemCount += needed.length + unneeded.length
+        return
+      }
 
       const sortItems = (a: ShoppingItem, b: ShoppingItem) => {
         if (query) {
@@ -326,14 +356,23 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
         orderedItems = [...needed, ...unneeded].sort(sortItems)
       }
 
-      return {
+      visibleGroups.push({
         category: cat,
         items: orderedItems,
         neededCount: needed.length,
         totalCount: needed.length + unneeded.length,
-      }
+        isHiddenCategory: catIsHidden,
+      })
     })
-  }, [filteredItems, putUncheckedAtBottom, quickInput])
+
+    return {
+      categorizedGroups: visibleGroups,
+      hiddenGroupsSummary: {
+        categories: hiddenCatNames,
+        itemCount: hiddenItemCount,
+      },
+    }
+  }, [filteredItems, putUncheckedAtBottom, quickInput, categoryOrder, hiddenCategories, activeTab])
 
   return (
     <div className="pb-28 max-w-2xl mx-auto px-2.5 sm:px-4">
@@ -548,6 +587,40 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
             </div>
           )}
 
+          {/* 1-Tap Organize Categories (Sort & Show/Hide) Button */}
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(15)
+              setIsCategoryManagerOpen(true)
+            }}
+            className={`relative p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold shrink-0 ${
+              hiddenCategories.length > 0
+                ? 'border-teal-400 bg-teal-50 text-teal-800 hover:bg-teal-100'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-800'
+            }`}
+            title={
+              hiddenCategories.length > 0
+                ? `Organize categories (${hiddenCategories.length} hidden)`
+                : 'Sort & hide categories'
+            }
+            aria-label="Organize categories"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Categories</span>
+            {hiddenCategories.length > 0 && (
+              <>
+                <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] bg-teal-600 text-white px-1.5 py-0.2 rounded-full font-bold">
+                  <EyeOff className="w-2.5 h-2.5" />
+                  <span>{hiddenCategories.length}</span>
+                </span>
+                <span className="sm:hidden absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-teal-600 text-white text-[9px] font-black flex items-center justify-center border border-white">
+                  {hiddenCategories.length}
+                </span>
+              </>
+            )}
+          </button>
+
           {/* 3 Vertical Dots View Options Button & Modal */}
           <div className="shrink-0">
             <button
@@ -620,41 +693,67 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
       {/* 3. Categorized Items List */}
       {categorizedGroups.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-200 p-6">
-          <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <h3 className="text-sm font-bold text-slate-800">
-            {quickInput.trim()
-              ? `No items matching "${quickInput.trim()}"`
-              : activeTab === 'needed'
-              ? 'No items marked as needed to buy'
-              : activeTab === 'weekly'
-              ? 'No weekly staples marked yet'
-              : 'No items in catalog'}
-          </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
-            {quickInput.trim()
-              ? 'Press the Add (+) button above or hit Enter to add this as a new item.'
-              : activeTab === 'needed'
-              ? 'Open List Options (⋮) or browse "All" to pick items for your trip.'
-              : activeTab === 'weekly'
-              ? 'Quickly pick recurring staples from your catalog.'
-              : 'Add items using the bar above to get started.'}
-          </p>
-          {activeTab === 'weekly' && (
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() => setIsWeeklyManagerOpen(true)}
-                className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Repeat className="w-3.5 h-3.5" />
-                <span>Manage Weekly Staples</span>
-              </button>
-            </div>
+          {!isSearching && hiddenGroupsSummary.categories.length > 0 ? (
+            <>
+              <EyeOff className="w-10 h-10 text-teal-500/70 mx-auto mb-2" />
+              <h3 className="text-sm font-bold text-slate-800">
+                All categories in this view are hidden
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                {hiddenGroupsSummary.categories.length}{' '}
+                {hiddenGroupsSummary.categories.length === 1 ? 'category is' : 'categories are'} hidden ({hiddenGroupsSummary.itemCount}{' '}
+                {hiddenGroupsSummary.itemCount === 1 ? 'item' : 'items'}). You can still search for any item above, or unhide categories below.
+              </p>
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryManagerOpen(true)}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Organize Categories</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+              <h3 className="text-sm font-bold text-slate-800">
+                {quickInput.trim()
+                  ? `No items matching "${quickInput.trim()}"`
+                  : activeTab === 'needed'
+                  ? 'No items marked as needed to buy'
+                  : activeTab === 'weekly'
+                  ? 'No weekly staples marked yet'
+                  : 'No items in catalog'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-xs mx-auto">
+                {quickInput.trim()
+                  ? 'Press the Add (+) button above or hit Enter to add this as a new item.'
+                  : activeTab === 'needed'
+                  ? 'Open List Options (⋮) or browse "All" to pick items for your trip.'
+                  : activeTab === 'weekly'
+                  ? 'Quickly pick recurring staples from your catalog.'
+                  : 'Add items using the bar above to get started.'}
+              </p>
+              {activeTab === 'weekly' && (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setIsWeeklyManagerOpen(true)}
+                    className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl transition shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Repeat className="w-3.5 h-3.5" />
+                    <span>Manage Weekly Staples</span>
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       ) : (
         <div className="space-y-4">
-          {categorizedGroups.map(({ category, items: groupItems, neededCount: catNeeded }) => {
+          {categorizedGroups.map(({ category, items: groupItems, neededCount: catNeeded, isHiddenCategory }) => {
             return (
               <div
                 key={category}
@@ -669,6 +768,15 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                     <span className="font-extrabold text-xs sm:text-base text-white uppercase tracking-wide truncate">
                       {category}
                     </span>
+                    {isHiddenCategory && (
+                      <span
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/15 text-emerald-50 border border-white/25 text-[10px] font-bold shrink-0"
+                        title="This category is hidden from normal browsing"
+                      >
+                        <EyeOff className="w-2.5 h-2.5" />
+                        <span>Hidden</span>
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     {catNeeded > 0 ? (
@@ -774,6 +882,39 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
               </div>
             )
           })}
+
+          {/* Compact Hidden Categories Summary Strip at Bottom of List */}
+          {!isSearching && hiddenGroupsSummary.categories.length > 0 && (
+            <div className="p-3 rounded-2xl bg-slate-100/90 border border-slate-200/90 flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="w-8 h-8 rounded-xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center shrink-0">
+                  <EyeOff className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-700 truncate">
+                    {hiddenGroupsSummary.categories.length}{' '}
+                    {hiddenGroupsSummary.categories.length === 1
+                      ? 'hidden category'
+                      : 'hidden categories'}{' '}
+                    <span className="font-semibold text-slate-400">
+                      ({hiddenGroupsSummary.itemCount}{' '}
+                      {hiddenGroupsSummary.itemCount === 1 ? 'item' : 'items'})
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {hiddenGroupsSummary.categories.join(', ')} • Search above to find items
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCategoryManagerOpen(true)}
+                className="px-3 py-1.5 bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 hover:border-emerald-300 text-xs font-bold rounded-xl transition shrink-0 shadow-2xs cursor-pointer active:scale-95"
+              >
+                Manage
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -867,6 +1008,41 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                       className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 accent-emerald-600 shrink-0 ml-2 cursor-pointer"
                     />
                   </label>
+
+                  {/* Option 3: Organize Categories (Sort & Show/Hide) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOptionsPopover(false)
+                      setIsCategoryManagerOpen(true)
+                    }}
+                    className="w-full flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 cursor-pointer text-xs transition text-left"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Layers className="w-4 h-4 text-teal-600 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-800">Organize Categories</div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          Reorder list categories & hide occasional ones
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ml-2 ${
+                        hiddenCategories.length > 0
+                          ? 'bg-teal-100 text-teal-800'
+                          : categoryOrder.length > 0
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {hiddenCategories.length > 0
+                        ? `${hiddenCategories.length} hidden`
+                        : categoryOrder.length > 0
+                          ? 'Custom'
+                          : 'A–Z'}
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -1188,6 +1364,12 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
       <WeeklyManagerModal
         isOpen={isWeeklyManagerOpen}
         onClose={() => setIsWeeklyManagerOpen(false)}
+      />
+
+      {/* Category Order & Visibility Manager Modal */}
+      <CategoryManagerModal
+        isOpen={isCategoryManagerOpen}
+        onClose={() => setIsCategoryManagerOpen(false)}
       />
 
       {/* Calculator Modal for Item Quantity in List */}

@@ -59,6 +59,8 @@ export interface Household {
   createdByUserEmail?: string
   memberEmails?: string[]
   customCategories?: string[]
+  categoryOrder?: string[]
+  hiddenCategories?: string[]
   storeOrder?: string[]
   customDefaultItems?: ShoppingItem[]
   customDefaultShops?: Shop[]

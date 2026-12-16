@@ -5,6 +5,7 @@ import { db, isConfigured } from '../firebase/config'
 import { useAuth } from '../firebase/AuthContext'
 import { getOptimalStorePackage } from '../utils/pricing'
 import { getItemBarcodes } from '../utils/barcode'
+import { sortCategoryNames } from '../utils/categories'
 import type { UpgradeTrigger } from '../components/UpgradeModal'
 import {
   collection,
@@ -95,7 +96,13 @@ interface ShoppingContextType {
   deleteReceipt: (id: string) => Promise<void>
   clearAllReceipts: () => Promise<void>
   // Category operations
+  categoryOrder: string[]
+  hiddenCategories: string[]
   addCategory: (newCategory: string) => Promise<void>
+  setCategoryOrder: (order: string[]) => Promise<void>
+  resetCategoryOrder: () => Promise<void>
+  toggleCategoryHidden: (category: string) => Promise<void>
+  setHiddenCategories: (hidden: string[]) => Promise<void>
   // Household operations
   joinHouseholdByCode: (code: string) => Promise<boolean>
   createHousehold: (name: string) => Promise<string>
@@ -115,6 +122,8 @@ interface ShoppingContextType {
       items: ShoppingItem[]
       shops: Shop[]
       categories: string[]
+      categoryOrder?: string[]
+      hiddenCategories?: string[]
       receipts: TripReceipt[]
       householdName?: string
     }
@@ -133,6 +142,8 @@ const STORAGE_KEY_SHOPS = 'hash_groc_shops_v6'
 const STORAGE_KEY_HH = 'hash_groc_current_hh_v6'
 const STORAGE_KEY_SAVEMODE = 'hash_groc_savemode_v6'
 const STORAGE_KEY_CUSTOM_CATS = 'hash_groc_cats_v6'
+const STORAGE_KEY_CAT_ORDER = 'hash_groc_cat_order_v1'
+const STORAGE_KEY_HIDDEN_CATS = 'hash_groc_hidden_cats_v1'
 const STORAGE_KEY_CUSTOM_DEFAULT_ITEMS = 'hash_groc_custom_default_items_v1'
 const STORAGE_KEY_CUSTOM_DEFAULT_SHOPS = 'hash_groc_custom_default_shops_v1'
 const STORAGE_KEY_CUSTOM_DEFAULT_TIME = 'hash_groc_custom_default_time_v1'
@@ -327,6 +338,30 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const itemsRef = useRef<ShoppingItem[]>(items)
   itemsRef.current = items
   const [customCategories, setCustomCategories] = useState<string[]>([])
+  const [categoryOrder, setCategoryOrderState] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_CAT_ORDER)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) return parsed
+      }
+    } catch {
+      // ignore
+    }
+    return []
+  })
+  const [hiddenCategories, setHiddenCategoriesState] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_HIDDEN_CATS)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) return parsed
+      }
+    } catch {
+      // ignore
+    }
+    return []
+  })
   const [loading, setLoading] = useState(true)
   const [receipts, setReceipts] = useState<TripReceipt[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEY_RECEIPTS)
@@ -530,6 +565,14 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             if (data.customCategories) {
               setCustomCategories(data.customCategories)
             }
+            if (Array.isArray(data.categoryOrder)) {
+              setCategoryOrderState(data.categoryOrder)
+              localStorage.setItem(STORAGE_KEY_CAT_ORDER, JSON.stringify(data.categoryOrder))
+            }
+            if (Array.isArray(data.hiddenCategories)) {
+              setHiddenCategoriesState(data.hiddenCategories)
+              localStorage.setItem(STORAGE_KEY_HIDDEN_CATS, JSON.stringify(data.hiddenCategories))
+            }
             if (data.customDefaultSavedAt !== undefined) {
               setCustomDefaultSavedAt(data.customDefaultSavedAt || null)
               setHasCustomDefault(Boolean(data.customDefaultItems && data.customDefaultItems.length > 0))
@@ -585,12 +628,23 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const savedShops = localStorage.getItem(STORAGE_KEY_SHOPS)
         const savedItems = localStorage.getItem(STORAGE_KEY_ITEMS)
         const savedCats = localStorage.getItem(STORAGE_KEY_CUSTOM_CATS)
+        const savedCatOrder = localStorage.getItem(STORAGE_KEY_CAT_ORDER)
+        const savedHiddenCats = localStorage.getItem(STORAGE_KEY_HIDDEN_CATS)
 
         if (savedCats) {
           setCustomCategories(JSON.parse(savedCats))
         } else {
           setCustomCategories(DEFAULT_CATEGORIES)
           localStorage.setItem(STORAGE_KEY_CUSTOM_CATS, JSON.stringify(DEFAULT_CATEGORIES))
+        }
+
+        if (savedCatOrder) {
+          const parsed = JSON.parse(savedCatOrder)
+          if (Array.isArray(parsed)) setCategoryOrderState(parsed)
+        }
+        if (savedHiddenCats) {
+          const parsed = JSON.parse(savedHiddenCats)
+          if (Array.isArray(parsed)) setHiddenCategoriesState(parsed)
         }
 
         if (savedShops) {
@@ -620,6 +674,8 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (e.key === STORAGE_KEY_ITEMS && e.newValue) setItems(JSON.parse(e.newValue))
         if (e.key === STORAGE_KEY_SHOPS && e.newValue) setShops(JSON.parse(e.newValue))
         if (e.key === STORAGE_KEY_CUSTOM_CATS && e.newValue) setCustomCategories(JSON.parse(e.newValue))
+        if (e.key === STORAGE_KEY_CAT_ORDER && e.newValue) setCategoryOrderState(JSON.parse(e.newValue))
+        if (e.key === STORAGE_KEY_HIDDEN_CATS && e.newValue) setHiddenCategoriesState(JSON.parse(e.newValue))
       }
       window.addEventListener('storage', handleStorage)
       return () => window.removeEventListener('storage', handleStorage)
@@ -634,15 +690,19 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }
 
-  // Combined categories
+  // Combined categories (honors user's custom categoryOrder when configured)
   const categories = useMemo(() => {
     const set = new Set<string>(DEFAULT_CATEGORIES)
     customCategories.forEach((c) => set.add(c))
     items.forEach((i) => {
       if (i.category) set.add(i.category)
     })
-    return Array.from(set)
-  }, [customCategories, items])
+    const combined = Array.from(set)
+    if (categoryOrder.length > 0) {
+      return sortCategoryNames(combined, categoryOrder)
+    }
+    return combined
+  }, [customCategories, items, categoryOrder])
 
   const addCategory = async (newCat: string) => {
     const trimmed = newCat.trim()
@@ -660,6 +720,60 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } else {
       persistLocally(undefined, undefined, updated)
     }
+  }
+
+  const setCategoryOrder = async (order: string[]) => {
+    const cleaned = Array.from(new Set(order.map((c) => c.trim()).filter(Boolean)))
+    setCategoryOrderState(cleaned)
+    localStorage.setItem(STORAGE_KEY_CAT_ORDER, JSON.stringify(cleaned))
+    setHousehold((prev) => ({ ...prev, categoryOrder: cleaned }))
+
+    if (isConfigured && db) {
+      await setDoc(
+        doc(db, 'households', household.id),
+        { categoryOrder: cleaned },
+        { merge: true }
+      )
+    }
+  }
+
+  const resetCategoryOrder = async () => {
+    setCategoryOrderState([])
+    localStorage.setItem(STORAGE_KEY_CAT_ORDER, JSON.stringify([]))
+    setHousehold((prev) => ({ ...prev, categoryOrder: [] }))
+
+    if (isConfigured && db) {
+      await setDoc(
+        doc(db, 'households', household.id),
+        { categoryOrder: [] },
+        { merge: true }
+      )
+    }
+  }
+
+  const setHiddenCategories = async (hidden: string[]) => {
+    const cleaned = Array.from(new Set(hidden.map((c) => c.trim()).filter(Boolean)))
+    setHiddenCategoriesState(cleaned)
+    localStorage.setItem(STORAGE_KEY_HIDDEN_CATS, JSON.stringify(cleaned))
+    setHousehold((prev) => ({ ...prev, hiddenCategories: cleaned }))
+
+    if (isConfigured && db) {
+      await setDoc(
+        doc(db, 'households', household.id),
+        { hiddenCategories: cleaned },
+        { merge: true }
+      )
+    }
+  }
+
+  const toggleCategoryHidden = async (category: string) => {
+    const trimmed = (category || 'Other').trim()
+    const targetLower = trimmed.toLowerCase()
+    const exists = hiddenCategories.some((c) => c.trim().toLowerCase() === targetLower)
+    const updated = exists
+      ? hiddenCategories.filter((c) => c.trim().toLowerCase() !== targetLower)
+      : [...hiddenCategories, trimmed]
+    await setHiddenCategories(updated)
   }
 
   // SHOP ACTIONS
@@ -1248,6 +1362,8 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         items,
         shops,
         categories: customCategories.length > 0 ? customCategories : DEFAULT_CATEGORIES,
+        categoryOrder,
+        hiddenCategories,
         receipts,
         householdName: household.name,
       },
@@ -1320,6 +1436,8 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const importedItems: ShoppingItem[] = Array.isArray(backupData.items) ? backupData.items : []
     const importedShops: Shop[] = Array.isArray(backupData.shops) ? backupData.shops : []
     const importedCats: string[] = Array.isArray(backupData.categories) ? backupData.categories : []
+    const importedCatOrder: string[] = Array.isArray(backupData.categoryOrder) ? backupData.categoryOrder : []
+    const importedHiddenCats: string[] = Array.isArray(backupData.hiddenCategories) ? backupData.hiddenCategories : []
     const importedReceipts: TripReceipt[] = Array.isArray(backupData.receipts) ? backupData.receipts : []
 
     if (importedItems.length === 0 && importedShops.length === 0) {
@@ -1430,7 +1548,19 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       finalShops.forEach((s, idx) => {
         shopBatch.set(doc(shopsCol, s.id), { ...s, orderIndex: s.orderIndex ?? idx })
       })
-      shopBatch.set(hhDoc, { customCategories: finalCats }, { merge: true })
+      shopBatch.set(
+        hhDoc,
+        {
+          customCategories: finalCats,
+          ...(importedCatOrder.length > 0 || mode === 'replace'
+            ? { categoryOrder: mode === 'replace' ? importedCatOrder : Array.from(new Set([...categoryOrder, ...importedCatOrder])) }
+            : {}),
+          ...(importedHiddenCats.length > 0 || mode === 'replace'
+            ? { hiddenCategories: mode === 'replace' ? importedHiddenCats : Array.from(new Set([...hiddenCategories, ...importedHiddenCats])) }
+            : {}),
+        },
+        { merge: true }
+      )
       await shopBatch.commit()
 
       if (finalReceipts.length > 0) {
@@ -1442,12 +1572,29 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     }
 
+    const finalCatOrder =
+      mode === 'replace'
+        ? importedCatOrder
+        : importedCatOrder.length > 0
+          ? Array.from(new Set([...categoryOrder, ...importedCatOrder]))
+          : categoryOrder
+    const finalHiddenCats =
+      mode === 'replace'
+        ? importedHiddenCats
+        : importedHiddenCats.length > 0
+          ? Array.from(new Set([...hiddenCategories, ...importedHiddenCats]))
+          : hiddenCategories
+
     setShops(finalShops)
     setItems(finalItems)
     setCustomCategories(finalCats)
+    setCategoryOrderState(finalCatOrder)
+    setHiddenCategoriesState(finalHiddenCats)
     setReceipts(finalReceipts)
     persistLocally(finalShops, finalItems)
     localStorage.setItem(STORAGE_KEY_CUSTOM_CATS, JSON.stringify(finalCats))
+    localStorage.setItem(STORAGE_KEY_CAT_ORDER, JSON.stringify(finalCatOrder))
+    localStorage.setItem(STORAGE_KEY_HIDDEN_CATS, JSON.stringify(finalHiddenCats))
     localStorage.setItem(STORAGE_KEY_RECEIPTS, JSON.stringify(finalReceipts))
 
     return {
@@ -1823,6 +1970,8 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       shops,
       items,
       categories,
+      categoryOrder,
+      hiddenCategories,
       household,
       loading,
       addShop,
@@ -1865,6 +2014,10 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       deleteReceipt,
       clearAllReceipts,
       addCategory,
+      setCategoryOrder,
+      resetCategoryOrder,
+      toggleCategoryHidden,
+      setHiddenCategories,
       joinHouseholdByCode,
       createHousehold,
       hasCustomDefault,
@@ -1884,6 +2037,8 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       shops,
       items,
       categories,
+      categoryOrder,
+      hiddenCategories,
       household,
       loading,
       user,
