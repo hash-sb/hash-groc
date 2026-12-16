@@ -394,272 +394,275 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
 
   return (
     <div className="pb-28 max-w-2xl mx-auto px-2.5 sm:px-4">
-      {/* Sticky Header Group: Add Row + All/Buy/Weekly Tabs */}
-      <div className="sticky top-14 sm:top-[60px] z-20 bg-slate-50/95 backdrop-blur-md pt-2 pb-2 -mx-2.5 px-2.5 sm:-mx-4 sm:px-4 border-b border-slate-200/60 shadow-2xs mb-3">
-        {/* 1. Unified Search & Add Bar: Real-time Catalog Filter + Add */}
+      {/* Sticky Header Group: Clean Search/Add Bar + All/Buy/Weekly Tabs */}
+      <div className="sticky top-14 sm:top-[60px] z-20 bg-slate-50/92 backdrop-blur-md pt-2.5 pb-2 -mx-2.5 px-2.5 sm:-mx-4 sm:px-4 border-b border-slate-200/50 mb-3">
+        {/* 1. Clean Progressive-Disclosure Search & Quick-Add Bar */}
         <form
           onSubmit={handleQuickAdd}
-          className="mb-2 bg-white border border-slate-300 rounded-2xl p-1 sm:p-2 shadow-xs focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500 transition"
+          className="mb-2 bg-white border border-slate-200/90 rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 focus-within:ring-2 focus-within:ring-emerald-500/30 focus-within:border-emerald-500 transition shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
         >
-        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-          {/* Search Icon (hidden on ultra-narrow cover screens to preserve input space) */}
-          <Search className="hidden min-[380px]:block w-4 h-4 text-slate-400 shrink-0 ml-1" />
+          {/* Row 1: Spacious Search / Add Input + Barcode Icon */}
+          <div className="flex items-center gap-2 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
 
-          {/* Unified Search / Add Input */}
-          <div className="flex-1 min-w-0 flex items-center relative">
-            <input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search or add..."
-              value={quickInput}
-              onChange={(e) => handleQuickInputChange(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setQuickInput('')
-                  focusSearch()
-                }
+            <div className="flex-1 min-w-0 flex items-center relative">
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search or add item..."
+                value={quickInput}
+                onChange={(e) => handleQuickInputChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setQuickInput('')
+                    focusSearch()
+                  }
+                }}
+                className={`w-full min-w-0 ${quickInput ? 'pr-6' : 'pr-1'} py-0.5 text-sm bg-transparent border-none outline-none font-medium text-slate-900 placeholder:text-slate-400`}
+              />
+              {quickInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickInput('')
+                    focusSearch()
+                  }}
+                  className="absolute right-0 text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                  title="Clear search"
+                  aria-label="Clear input"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Scan Barcode Button (quiet when idle) */}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(25)
+                setIsBarcodeScannerOpen(true)
               }}
-              className={`w-full min-w-0 pl-1.5 sm:pl-1 ${quickInput ? 'pr-5 sm:pr-6' : 'pr-1'} py-1 text-xs sm:text-sm bg-transparent border-none outline-none font-medium placeholder:text-slate-400`}
-            />
-            {quickInput && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuickInput('')
-                  focusSearch()
-                }}
-                className="absolute right-0 text-slate-400 hover:text-slate-600 p-0.5 sm:p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
-                title="Clear search"
-                aria-label="Clear input"
+              className="w-8 h-8 hover:bg-slate-100 text-slate-500 hover:text-emerald-600 rounded-xl transition flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+              title="Scan barcode from pantry or store"
+              aria-label="Scan barcode"
+            >
+              <Barcode className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Row 2: Progressively revealed only when typing a search / new item */}
+          {isSearching && (
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-2 mt-1.5 border-t border-slate-100 min-w-0 animate-in fade-in duration-150">
+              {/* Quantity Stepper */}
+              <div className="flex items-center rounded-xl border border-slate-200/90 bg-slate-50 overflow-hidden shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setQuickQuantity((q) => Math.max(1, q - 1))}
+                  className="w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
+                  title="Decrease quantity"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsQuickAddCalcOpen(true)}
+                  className="min-w-[24px] px-1 text-center font-bold text-xs text-slate-800 hover:bg-slate-200/60 transition cursor-pointer select-none"
+                  title="Click to set quantity with calculator"
+                >
+                  {quickQuantity}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setQuickQuantity((q) => q + 1)}
+                  className="w-7 h-7 flex items-center justify-center text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 transition cursor-pointer"
+                  title="Increase quantity"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+              </div>
+
+              {/* Category Dropdown (generous width on its own row) */}
+              <select
+                value={quickCategory}
+                onChange={(e) => setQuickCategory(e.target.value)}
+                className="flex-1 min-w-0 text-xs bg-slate-50 border border-slate-200/90 rounded-xl px-2.5 py-1.5 font-semibold text-slate-700 outline-none truncate cursor-pointer focus:border-emerald-500"
+                title="Category"
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+                {categoryOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
 
-          {/* Quantity Stepper (No label) */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden shadow-2xs shrink-0">
-            <button
-              type="button"
-              onClick={() => setQuickQuantity((q) => Math.max(1, q - 1))}
-              className="w-5.5 sm:w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
-              title="Decrease quantity"
-            >
-              <Minus className="w-3 h-3" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsQuickAddCalcOpen(true)}
-              className="min-w-[18px] sm:min-w-[24px] px-0.5 sm:px-1 text-center font-bold text-xs text-slate-800 hover:bg-slate-200/60 rounded transition cursor-pointer select-none"
-              title="Click to set quantity with calculator"
-            >
-              {quickQuantity}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setQuickQuantity((q) => q + 1)}
-              className="w-5.5 sm:w-7 h-7 flex items-center justify-center text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 transition cursor-pointer"
-              title="Increase quantity"
-            >
-              <Plus className="w-3 h-3" />
-            </button>
-          </div>
-
-          {/* Category Dropdown (No label, defaults to Other) */}
-          <select
-            value={quickCategory}
-            onChange={(e) => setQuickCategory(e.target.value)}
-            className="text-[11px] sm:text-xs bg-slate-50 border border-slate-200 rounded-xl px-1 sm:px-2 py-1.5 font-semibold text-slate-700 outline-none w-[64px] min-[380px]:w-[78px] sm:w-auto sm:max-w-[130px] truncate shrink-0 cursor-pointer"
-            title="Category"
-          >
-            {categoryOptions.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
-          {/* Add Button */}
-          <button
-            type="submit"
-            disabled={!quickInput.trim()}
-            className="w-7.5 h-7.5 sm:w-9 sm:h-9 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-xl transition flex items-center justify-center shadow-xs shrink-0 cursor-pointer active:scale-95"
-            title={
-              items.some(
-                (i) => i.name.trim().toLowerCase() === quickInput.trim().toLowerCase()
-              )
-                ? 'Update item quantity in list'
-                : 'Add item to list'
-            }
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-          </button>
-
-          {/* Scan Barcode Button */}
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(25)
-              setIsBarcodeScannerOpen(true)
-            }}
-            className="w-7.5 h-7.5 sm:w-9 sm:h-9 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 rounded-xl transition flex items-center justify-center shadow-2xs shrink-0 cursor-pointer active:scale-95"
-            title="Scan barcode from pantry or store"
-          >
-            <Barcode className="w-4 h-4 text-emerald-600" />
-          </button>
-        </div>
-      </form>
-
-      {/* 2. Clean View Controls: All / Buy / Weekly + Options */}
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
-        {/* Left: View Tabs (All vs Buy vs Weekly) */}
-        <div className="flex bg-slate-200/80 p-0.5 sm:p-1 rounded-xl shrink-0 gap-0.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('all')}
-            title={`All: Master pantry catalog (${totalCount} total items)`}
-            className={`px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
-              activeTab === 'all'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span>All</span>
-            <span className="text-[10px] bg-slate-100 text-slate-600 px-1 sm:px-1.5 py-0.2 rounded-full font-bold">
-              {totalCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('needed')}
-            title={`Buy: Active shopping list (${neededCount} items needed)`}
-            className={`px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
-              activeTab === 'needed'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span>Buy</span>
-            <span
-              className={`text-[10px] px-1 sm:px-1.5 py-0.2 rounded-full font-bold ${
-                activeTab === 'needed'
-                  ? 'bg-white/25 text-white'
-                  : 'bg-emerald-100 text-emerald-800'
-              }`}
-            >
-              {neededCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('weekly')}
-            title={`Weekly: Items consumed weekly (${weeklyCount} items)`}
-            aria-label="Weekly staples"
-            className={`px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
-              activeTab === 'weekly'
-                ? 'bg-teal-700 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Repeat className="w-3.5 h-3.5" />
-            <span
-              className={`text-[10px] px-1 sm:px-1.5 py-0.2 rounded-full font-bold ${
-                activeTab === 'weekly'
-                  ? 'bg-white/25 text-white'
-                  : 'bg-teal-100 text-teal-800'
-              }`}
-            >
-              {weeklyCount}
-            </span>
-          </button>
-        </div>
-
-        {/* Right: Active Match Count Pill (when searching) & 3-Dot Options Button */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0">
-          {quickInput.trim() && (
-            <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 sm:px-2 py-1 rounded-xl shadow-2xs animate-in fade-in">
-              <Search className="w-3 h-3 text-emerald-600 shrink-0" />
-              <span>
-                {filteredItems.length}
-                <span className="hidden min-[390px]:inline">
-                  {' '}
-                  {filteredItems.length === 1 ? 'match' : 'matches'}
+              {/* Add / Update Submit Button */}
+              <button
+                type="submit"
+                className="h-7.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1 shrink-0 cursor-pointer active:scale-95"
+                title={
+                  items.some(
+                    (i) =>
+                      i.name.trim().toLowerCase() ===
+                      parseQuickAddGroupInput(quickInput.trim()).name.toLowerCase()
+                  )
+                    ? 'Update item quantity in list'
+                    : 'Add item to list'
+                }
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>
+                  {items.some(
+                    (i) =>
+                      i.name.trim().toLowerCase() ===
+                      parseQuickAddGroupInput(quickInput.trim()).name.toLowerCase()
+                  )
+                    ? 'Update'
+                    : 'Add'}
                 </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuickInput('')
-                  focusSearch()
-                }}
-                className="text-emerald-600 hover:text-emerald-900 ml-0.5 p-0.5 rounded hover:bg-emerald-100 cursor-pointer"
-                title="Clear filter"
-                aria-label="Clear filter"
-              >
-                <X className="w-3 h-3" />
               </button>
             </div>
           )}
+        </form>
 
-          {/* 1-Tap Organize Categories (Sort & Show/Hide) Button */}
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic(15)
-              setIsCategoryManagerOpen(true)
-            }}
-            className={`relative p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border transition shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer text-xs font-bold shrink-0 ${
-              hiddenCategories.length > 0
-                ? 'border-teal-400 bg-teal-50 text-teal-800 hover:bg-teal-100'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-800'
-            }`}
-            title={
-              hiddenCategories.length > 0
-                ? `Organize categories (${hiddenCategories.length} hidden)`
-                : 'Sort & hide categories'
-            }
-            aria-label="Organize categories"
-          >
-            <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">Categories</span>
-            {hiddenCategories.length > 0 && (
-              <>
-                <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] bg-teal-600 text-white px-1.5 py-0.2 rounded-full font-bold">
-                  <EyeOff className="w-2.5 h-2.5" />
-                  <span>{hiddenCategories.length}</span>
-                </span>
-                <span className="sm:hidden absolute -top-1 -right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-teal-600 text-white text-[9px] font-black flex items-center justify-center border border-white">
-                  {hiddenCategories.length}
-                </span>
-              </>
-            )}
-          </button>
-
-          {/* 3 Vertical Dots View Options Button & Modal */}
-          <div className="shrink-0">
+        {/* 2. Clean View Controls: All / Buy / Weekly + Quiet Action Icons */}
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+          {/* Left: View Tabs (All vs Buy vs Weekly) */}
+          <div className="flex bg-slate-200/60 p-0.5 rounded-xl shrink-0 gap-0.5">
             <button
               type="button"
-              onClick={() => setShowOptionsPopover(!showOptionsPopover)}
-              className={`p-1.5 rounded-xl border transition shadow-2xs flex items-center justify-center cursor-pointer ${
-                showOptionsPopover || isLockedItems
-                  ? 'border-amber-400 bg-amber-50 text-amber-800'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+              onClick={() => setActiveTab('all')}
+              title={`All: Master pantry catalog (${totalCount} total items)`}
+              className={`px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 cursor-pointer shrink-0 ${
+                activeTab === 'all'
+                  ? 'bg-white text-slate-900 font-bold shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'text-slate-500 hover:text-slate-900'
               }`}
-              title="View Options & Settings"
             >
-              {isLockedItems ? (
-                <Lock className="w-3.5 h-3.5 text-amber-600" />
-              ) : (
-                <MoreVertical className="w-4 h-4" />
-              )}
+              <span>All</span>
+              <span className="text-[10px] text-slate-400 font-semibold">
+                {totalCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('needed')}
+              title={`Buy: Active shopping list (${neededCount} items needed)`}
+              className={`px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 cursor-pointer shrink-0 ${
+                activeTab === 'needed'
+                  ? 'bg-emerald-600 text-white font-bold shadow-[0_1px_2px_rgba(5,150,105,0.25)]'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <span>Buy</span>
+              <span
+                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                  activeTab === 'needed'
+                    ? 'bg-white/25 text-white'
+                    : neededCount > 0
+                      ? 'bg-emerald-100/90 text-emerald-800'
+                      : 'text-slate-400 font-semibold'
+                }`}
+              >
+                {neededCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('weekly')}
+              title={`Weekly: Items consumed weekly (${weeklyCount} items)`}
+              aria-label="Weekly staples"
+              className={`px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition flex items-center gap-1 cursor-pointer shrink-0 ${
+                activeTab === 'weekly'
+                  ? 'bg-teal-600 text-white font-bold shadow-[0_1px_2px_rgba(13,148,136,0.25)]'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <Repeat className="w-3.5 h-3.5" />
+              <span
+                className={`text-[10px] font-semibold ${
+                  activeTab === 'weekly' ? 'text-white/90' : 'text-slate-400'
+                }`}
+              >
+                {weeklyCount}
+              </span>
             </button>
           </div>
+
+          {/* Right: Active Match Count Pill (when searching) & Quiet Action Icons */}
+          <div className="flex items-center gap-1 shrink-0 min-w-0">
+            {quickInput.trim() && (
+              <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50/90 px-2 py-1 rounded-xl animate-in fade-in">
+                <span>
+                  {filteredItems.length}
+                  <span className="hidden min-[390px]:inline">
+                    {' '}
+                    {filteredItems.length === 1 ? 'match' : 'matches'}
+                  </span>
+                </span>
+              </div>
+            )}
+
+            {/* 1-Tap Organize Categories (Sort & Show/Hide) Button */}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(15)
+                setIsCategoryManagerOpen(true)
+              }}
+              className={`relative p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer text-xs font-semibold shrink-0 ${
+                hiddenCategories.length > 0
+                  ? 'bg-teal-50 text-teal-800 hover:bg-teal-100/80'
+                  : 'text-slate-500 hover:bg-white hover:text-slate-800'
+              }`}
+              title={
+                hiddenCategories.length > 0
+                  ? `Organize categories (${hiddenCategories.length} hidden)`
+                  : 'Sort & hide categories'
+              }
+              aria-label="Organize categories"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Categories</span>
+              {hiddenCategories.length > 0 && (
+                <>
+                  <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] bg-teal-600 text-white px-1.5 py-0.2 rounded-full font-bold">
+                    <EyeOff className="w-2.5 h-2.5" />
+                    <span>{hiddenCategories.length}</span>
+                  </span>
+                  <span className="sm:hidden absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-teal-600 text-white text-[9px] font-black flex items-center justify-center border border-slate-50">
+                    {hiddenCategories.length}
+                  </span>
+                </>
+              )}
+            </button>
+
+            {/* 3 Vertical Dots View Options Button */}
+            <div className="shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowOptionsPopover(!showOptionsPopover)}
+                className={`p-1.5 rounded-xl transition flex items-center justify-center cursor-pointer ${
+                  showOptionsPopover || isLockedItems
+                    ? 'bg-amber-50 text-amber-700'
+                    : 'text-slate-500 hover:bg-white hover:text-slate-800'
+                }`}
+                title="View Options & Settings"
+                aria-label="View Options & Settings"
+              >
+                {isLockedItems ? (
+                  <Lock className="w-3.5 h-3.5 text-amber-600" />
+                ) : (
+                  <MoreVertical className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
       </div>
 
       {/* Dismissible Feedback Banner */}
@@ -770,25 +773,23 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
           )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {categorizedGroups.map(({ category, items: groupItems, neededCount: catNeeded, isHiddenCategory }) => {
             return (
               <div
                 key={category}
-                className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
+                className="bg-white rounded-2xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden"
               >
-                {/* Category Header (Theme-fitting emerald banner for high contrast against items) */}
-                <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-emerald-700 border-b border-emerald-800/40 flex items-center justify-between gap-2 min-w-0">
-                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                    <div className="w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0 border border-white/25 shadow-2xs">
-                      <Tag className="w-3.5 h-3.5 stroke-[2.5]" />
-                    </div>
-                    <span className="font-extrabold text-xs sm:text-base text-white uppercase tracking-wide truncate">
+                {/* Light, Airy Category Section Header */}
+                <div className="px-3.5 sm:px-4 py-2.5 bg-slate-50/75 border-b border-slate-100 flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="font-bold text-xs sm:text-[13px] text-slate-800 tracking-tight truncate">
                       {category}
                     </span>
                     {isHiddenCategory && (
                       <span
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/15 text-emerald-50 border border-white/25 text-[10px] font-bold shrink-0"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-200/75 text-slate-600 text-[10px] font-semibold shrink-0"
                         title="This category is hidden from normal browsing"
                       >
                         <EyeOff className="w-2.5 h-2.5" />
@@ -796,19 +797,16 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {catNeeded > 0 ? (
-                      <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-white text-emerald-800 font-extrabold text-[11px] sm:text-xs shadow-2xs">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px]">
                         {catNeeded} to buy
                       </span>
                     ) : (
-                      <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-800/60 text-emerald-100 font-medium text-[11px] sm:text-xs border border-emerald-600/50">
-                        0 to buy
+                      <span className="text-[11px] font-medium text-slate-400">
+                        {groupItems.length} {groupItems.length === 1 ? 'item' : 'items'}
                       </span>
                     )}
-                    <span className="hidden min-[360px]:inline text-xs font-semibold text-emerald-100/90">
-                      • {groupItems.length} total
-                    </span>
                   </div>
                 </div>
 
@@ -823,17 +821,6 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                     const isInCluster = Boolean(groupKey) && (groupKey === prevKey || groupKey === nextKey)
                     const isClusterStart = isInCluster && groupKey !== prevKey
 
-                    let clusterLen = 0
-                    if (isClusterStart) {
-                      for (let j = idx; j < groupItems.length; j++) {
-                        if (getNormalizedGroupKey(groupItems[j]) === groupKey) {
-                          clusterLen++
-                        } else {
-                          break
-                        }
-                      }
-                    }
-
                     const showSoloGroupBadge =
                       Boolean(groupLabel) &&
                       !isInCluster &&
@@ -842,21 +829,17 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                     return (
                       <React.Fragment key={item.id}>
                         {isClusterStart && (
-                          <div className="px-3 sm:px-3.5 py-1 bg-teal-50/75 border-l-[3px] border-l-teal-500 flex items-center gap-1.5">
-                            <Layers className="w-3 h-3 text-teal-600 shrink-0" />
-                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-teal-800 truncate">
+                          <div className="px-3.5 sm:px-4 pt-2.5 pb-1 bg-white flex items-center">
+                            <span className="text-[11px] font-semibold text-slate-400 tracking-wide truncate">
                               {groupLabel}
-                            </span>
-                            <span className="text-[10px] font-bold text-teal-600/80 shrink-0">
-                              ({clusterLen})
                             </span>
                           </div>
                         )}
                         <div
-                          className={`p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-colors ${
+                          className={`flex items-center justify-between gap-3 transition-colors hover:bg-slate-50/60 ${
                             isInCluster
-                              ? 'border-l-[3px] border-l-teal-400/75 bg-teal-50/15 hover:bg-teal-50/40'
-                              : 'hover:bg-slate-50/50'
+                              ? 'relative pl-6 sm:pl-7 pr-3 sm:pr-3.5 py-2.5 border-t-0 before:content-[""] before:absolute before:left-3.5 sm:before:left-4 before:top-0 before:bottom-0 before:w-px before:bg-slate-200/90'
+                              : 'px-3.5 sm:px-4 py-2.5 sm:py-3'
                           }`}
                         >
                           {/* Left: Item Name & Indicators (Clickable to edit when not locked) */}
@@ -873,8 +856,8 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                               <span
                                 className={`text-sm tracking-tight truncate ${
                                   item.isNeeded
-                                    ? 'font-bold text-slate-900'
-                                    : 'font-medium text-slate-600'
+                                    ? 'font-semibold text-slate-900'
+                                    : 'font-normal text-slate-600'
                                 } ${!isLockedItems ? 'group-hover:text-emerald-700' : ''}`}
                               >
                                 {item.name}
@@ -882,10 +865,10 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
 
                               {showSoloGroupBadge && (
                                 <span
-                                  className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70 shrink-0"
+                                  className="text-[11px] font-medium text-slate-400 shrink-0"
                                   title={`Grouped under ${groupLabel}`}
                                 >
-                                  {groupLabel}
+                                  · {groupLabel}
                                 </span>
                               )}
 
@@ -893,7 +876,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                             {item.isWeekly && (activeTab === 'all' || activeTab === 'needed') && (
                               <span
                                 title="Weekly recurring staple"
-                                className="inline-flex items-center text-teal-600 shrink-0"
+                                className="inline-flex items-center text-teal-500/80 shrink-0"
                               >
                                 <Repeat className="w-3.5 h-3.5" />
                               </span>
@@ -901,13 +884,13 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                           </div>
                         </div>
 
-                        {/* Right: Unified Action Stepper (When needed) or [+] (When not needed) */}
+                        {/* Right: Unified Action Stepper (When needed) or Quiet [+] (When not needed) */}
                         {item.isNeeded ? (
-                          <div className="h-8 sm:h-9 flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden shadow-2xs shrink-0">
+                          <div className="h-8 flex items-center rounded-xl border border-emerald-200/80 bg-emerald-50/40 overflow-hidden shrink-0">
                             <button
                               type="button"
                               onClick={() => handleDecrement(item)}
-                              className="w-8 sm:w-9 h-full flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
+                              className="w-8 h-full flex items-center justify-center text-slate-600 hover:bg-emerald-100/70 active:bg-emerald-200/70 transition cursor-pointer"
                               title={item.quantity <= 1 ? 'Remove from shopping list' : 'Decrease quantity'}
                             >
                               <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -916,7 +899,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setCalcItem(item)}
-                              className="min-w-[28px] sm:min-w-[32px] px-1.5 h-full flex items-center justify-center text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-200/60 transition cursor-pointer select-none"
+                              className="min-w-[26px] px-1.5 h-full flex items-center justify-center text-xs sm:text-sm font-bold text-emerald-900 hover:bg-emerald-100/60 transition cursor-pointer select-none"
                               title="Click to set quantity with calculator"
                             >
                               {item.quantity}
@@ -925,7 +908,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleIncrement(item)}
-                              className="w-8 sm:w-9 h-full flex items-center justify-center text-slate-700 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
+                              className="w-8 h-full flex items-center justify-center text-emerald-700 hover:bg-emerald-100/70 active:bg-emerald-200/70 transition cursor-pointer"
                               title="Increase quantity"
                             >
                               <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -935,10 +918,10 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleAddItem(item)}
-                            className="w-8 sm:w-9 h-8 sm:h-9 rounded-xl font-bold transition-all flex items-center justify-center shrink-0 shadow-2xs border bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200 cursor-pointer active:scale-95"
+                            className="w-8 h-8 rounded-xl font-bold transition-all flex items-center justify-center shrink-0 border bg-slate-50/80 hover:bg-emerald-50 text-slate-400 hover:text-emerald-700 border-slate-200/70 hover:border-emerald-200 cursor-pointer active:scale-95"
                             title="Add to shopping list"
                           >
-                            <Plus className="w-4 h-4 stroke-[2.5]" />
+                            <Plus className="w-4 h-4 stroke-[2.2]" />
                           </button>
                         )}
                         </div>

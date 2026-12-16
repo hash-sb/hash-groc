@@ -1017,7 +1017,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
   return (
     <div className="pb-32 max-w-4xl mx-auto px-2.5 sm:px-6">
       {/* 1. Sticky Store Tabs Header: Store Tabs (Left) + Options (Right) */}
-      <div className="sticky top-14 sm:top-[60px] z-20 bg-slate-50/95 backdrop-blur-md pt-2 pb-2 -mx-2.5 px-2.5 sm:-mx-6 sm:px-6 mb-2.5 flex items-center justify-between gap-2 border-b border-slate-200/60 shadow-2xs">
+      <div className="sticky top-14 sm:top-[60px] z-20 bg-slate-50/92 backdrop-blur-md pt-2 pb-2 -mx-2.5 px-2.5 sm:-mx-6 sm:px-6 mb-2.5 flex items-center justify-between gap-2 border-b border-slate-200/50">
         {/* Mobile: 1-Tap Store Switcher Dropdown */}
         <div className="flex sm:hidden items-center flex-1 min-w-0">
           {/* Store Switcher Dropdown Button */}
@@ -1095,7 +1095,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
         </div>
 
         {/* Right: Reorder Mode & View Options Buttons */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -1105,10 +1105,10 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                 setToastMessage(`Shelf walk-through order saved for ${currentShop.name}`)
               }
             }}
-            className={`px-2.5 py-1.5 rounded-xl border transition shadow-2xs flex items-center gap-1.5 cursor-pointer text-xs font-bold ${
+            className={`px-2 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer text-xs font-semibold ${
               isReorderMode
-                ? 'bg-amber-500 border-amber-600 text-white shadow-xs'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:border-slate-300'
+                ? 'bg-amber-500 text-white font-bold shadow-xs'
+                : 'text-slate-500 hover:bg-white hover:text-slate-800'
             }`}
             title={isReorderMode ? 'Done reordering shelf order' : 'Reorder items to match store shelf order'}
           >
@@ -1119,10 +1119,10 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
           <button
             type="button"
             onClick={() => setShowOptionsPopover(!showOptionsPopover)}
-            className={`p-2 rounded-xl border transition shadow-2xs flex items-center justify-center relative cursor-pointer ${
+            className={`p-1.5 rounded-xl transition flex items-center justify-center relative cursor-pointer ${
               showOptionsPopover || hideCheckedItems || saveMode || hideEmptyStores || (keepScreenAwake && wakeLockActive)
-                ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'text-slate-500 hover:bg-white hover:text-slate-800'
             }`}
             title="Shopping View Options & Settings"
             aria-label="Shopping View Options & Settings"
@@ -1130,7 +1130,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
             <MoreVertical className="w-4 h-4" />
             {/* Subtle active badge dot if any view option is set */}
             {(hideCheckedItems || saveMode || hideEmptyStores || (keepScreenAwake && wakeLockActive)) && (
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-600 rounded-full border-2 border-white" />
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-emerald-600 rounded-full border border-slate-50" />
             )}
           </button>
         </div>
@@ -1353,44 +1353,36 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                 id={`aisle-section-${encodeURIComponent(location)}`}
                 className={`rounded-2xl border transition-all scroll-mt-28 overflow-hidden ${
                   isAllPickedInAisle && !isReorderMode
-                    ? 'bg-slate-50/50 border-slate-200/60 opacity-80'
-                    : 'bg-white border-slate-200 shadow-xs'
+                    ? 'bg-slate-50/60 border-slate-200/60 opacity-75'
+                    : 'bg-white border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
                 }`}
               >
-                {/* Location / Aisle Category Header (Theme-fitting emerald banner for high contrast against items) */}
+                {/* Light, Airy Location / Aisle Header */}
                 <button
                   onClick={() => toggleSectionCollapse(location)}
-                  className={`w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 transition text-left cursor-pointer min-w-0 ${
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 transition text-left cursor-pointer min-w-0 border-b border-slate-100 ${
                     isAllPickedInAisle && !isReorderMode
-                      ? 'bg-emerald-800/75 hover:bg-emerald-800 text-emerald-100 border-b border-emerald-900/30'
-                      : 'bg-emerald-700 hover:bg-emerald-600 border-b border-emerald-800/40 text-white'
+                      ? 'bg-slate-50/80 hover:bg-slate-100/70'
+                      : 'bg-slate-50/75 hover:bg-slate-100/60'
                   }`}
                 >
-                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                    <div
-                      className={`w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-xl flex items-center justify-center shrink-0 shadow-2xs border ${
-                        isAllPickedInAisle && !isReorderMode
-                          ? 'bg-emerald-900/50 text-emerald-200 border-emerald-700/50'
-                          : 'bg-white/20 text-white border-white/25'
-                      }`}
-                    >
-                      {isAllPickedInAisle && !isReorderMode ? (
-                        <Check className="w-4 h-4 stroke-[2.5]" />
-                      ) : (
-                        <MapPin className="w-3.5 h-3.5 stroke-[2.5]" />
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    {isAllPickedInAisle && !isReorderMode ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[2.5] shrink-0" />
+                    ) : (
+                      <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    )}
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
                       <span
-                        className={`text-xs sm:text-base font-extrabold tracking-tight truncate ${
-                          isAllPickedInAisle && !isReorderMode ? 'text-emerald-100' : 'text-white'
+                        className={`text-xs sm:text-[13px] font-bold tracking-tight truncate ${
+                          isAllPickedInAisle && !isReorderMode ? 'text-slate-500' : 'text-slate-800'
                         }`}
                       >
                         {location}
                       </span>
                       {isReorderMode ? (
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] sm:text-xs font-bold shadow-2xs whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold whitespace-nowrap">
                             {totalCount} {totalCount === 1 ? 'item' : 'items'}
                           </span>
                           {groupItems.length > 1 && (
@@ -1400,7 +1392,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                                 e.stopPropagation()
                                 handleResetAisleAlphabetical(location)
                               }}
-                              className="px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-[11px] sm:text-xs font-bold transition border border-white/30 cursor-pointer active:scale-95 whitespace-nowrap"
+                              className="px-2 py-0.5 rounded-full bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition border border-slate-200 cursor-pointer active:scale-95 whitespace-nowrap"
                               title="Reset this aisle to alphabetical order"
                             >
                               Sort A-Z
@@ -1408,25 +1400,20 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                           )}
                         </div>
                       ) : isAllPickedInAisle ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-900/50 text-emerald-200 border border-emerald-700/50 text-[11px] sm:text-xs font-bold shadow-2xs whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold whitespace-nowrap">
                           ✓ All {totalCount} picked
                         </span>
                       ) : (
-                        <div className="flex items-center gap-1.5">
-                          <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-white text-emerald-800 text-[11px] sm:text-xs font-black shadow-2xs whitespace-nowrap">
-                            {totalCount - pickedCount} to pick
-                          </span>
-                          <span className="hidden min-[360px]:inline text-xs text-emerald-100/90 font-semibold whitespace-nowrap">
-                            • {totalCount} total
-                          </span>
-                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold whitespace-nowrap">
+                          {totalCount - pickedCount} left
+                        </span>
                       )}
                     </div>
                   </div>
                   {isCollapsed ? (
-                    <ChevronDown className="w-5 h-5 text-emerald-200 stroke-[2.2] shrink-0" />
+                    <ChevronDown className="w-4 h-4 text-slate-400 stroke-[2.2] shrink-0" />
                   ) : (
-                    <ChevronUp className="w-5 h-5 text-emerald-200 stroke-[2.2] shrink-0" />
+                    <ChevronUp className="w-4 h-4 text-slate-400 stroke-[2.2] shrink-0" />
                   )}
                 </button>
 
