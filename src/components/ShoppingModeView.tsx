@@ -1014,16 +1014,16 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
   }
 
   return (
-    <div className="pb-32 max-w-4xl mx-auto px-3 sm:px-6">
+    <div className="pb-32 max-w-4xl mx-auto px-2.5 sm:px-6">
       {/* 1. Sticky Store Tabs Header: Store Tabs (Left) + Options (Right) */}
-      <div className="sticky top-[60px] z-20 bg-slate-50/95 backdrop-blur-md pt-2 pb-2 -mx-3 px-3 sm:-mx-6 sm:px-6 mb-2.5 flex items-center justify-between gap-2 border-b border-slate-200/60 shadow-2xs">
+      <div className="sticky top-14 sm:top-[60px] z-20 bg-slate-50/95 backdrop-blur-md pt-2 pb-2 -mx-2.5 px-2.5 sm:-mx-6 sm:px-6 mb-2.5 flex items-center justify-between gap-2 border-b border-slate-200/60 shadow-2xs">
         {/* Mobile: 1-Tap Store Switcher Dropdown */}
         <div className="flex sm:hidden items-center flex-1 min-w-0">
           {/* Store Switcher Dropdown Button */}
           <button
             type="button"
             onClick={() => setShowStoreSwitcherModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500 bg-emerald-50 text-emerald-950 font-bold shadow-2xs text-left min-w-0 max-w-[220px] truncate cursor-pointer active:scale-95 transition"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-500 bg-emerald-50 text-emerald-950 font-bold shadow-2xs text-left min-w-0 max-w-full truncate cursor-pointer active:scale-95 transition"
             title="Switch store"
           >
             <div
@@ -1359,15 +1359,15 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                 {/* Location / Aisle Category Header (Theme-fitting emerald banner for high contrast against items) */}
                 <button
                   onClick={() => toggleSectionCollapse(location)}
-                  className={`w-full flex items-center justify-between px-4 py-3 transition text-left cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3 transition text-left cursor-pointer min-w-0 ${
                     isAllPickedInAisle && !isReorderMode
                       ? 'bg-emerald-800/75 hover:bg-emerald-800 text-emerald-100 border-b border-emerald-900/30'
                       : 'bg-emerald-700 hover:bg-emerald-600 border-b border-emerald-800/40 text-white'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                     <div
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 shadow-2xs border ${
+                      className={`w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-xl flex items-center justify-center shrink-0 shadow-2xs border ${
                         isAllPickedInAisle && !isReorderMode
                           ? 'bg-emerald-900/50 text-emerald-200 border-emerald-700/50'
                           : 'bg-white/20 text-white border-white/25'
@@ -1379,9 +1379,9 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                         <MapPin className="w-3.5 h-3.5 stroke-[2.5]" />
                       )}
                     </div>
-                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-wrap">
                       <span
-                        className={`text-sm sm:text-base font-extrabold tracking-tight truncate ${
+                        className={`text-xs sm:text-base font-extrabold tracking-tight truncate ${
                           isAllPickedInAisle && !isReorderMode ? 'text-emerald-100' : 'text-white'
                         }`}
                       >
@@ -1389,7 +1389,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                       </span>
                       {isReorderMode ? (
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-xs font-bold shadow-2xs">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] sm:text-xs font-bold shadow-2xs whitespace-nowrap">
                             {totalCount} {totalCount === 1 ? 'item' : 'items'}
                           </span>
                           {groupItems.length > 1 && (
@@ -1399,7 +1399,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                                 e.stopPropagation()
                                 handleResetAisleAlphabetical(location)
                               }}
-                              className="px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition border border-white/30 cursor-pointer active:scale-95"
+                              className="px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-[11px] sm:text-xs font-bold transition border border-white/30 cursor-pointer active:scale-95 whitespace-nowrap"
                               title="Reset this aisle to alphabetical order"
                             >
                               Sort A-Z
@@ -1407,15 +1407,15 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                           )}
                         </div>
                       ) : isAllPickedInAisle ? (
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-900/50 text-emerald-200 border border-emerald-700/50 text-xs font-bold shadow-2xs">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-900/50 text-emerald-200 border border-emerald-700/50 text-[11px] sm:text-xs font-bold shadow-2xs whitespace-nowrap">
                           ✓ All {totalCount} picked
                         </span>
                       ) : (
                         <div className="flex items-center gap-1.5">
-                          <span className="px-2.5 py-0.5 rounded-full bg-white text-emerald-800 text-xs font-black shadow-2xs">
+                          <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-white text-emerald-800 text-[11px] sm:text-xs font-black shadow-2xs whitespace-nowrap">
                             {totalCount - pickedCount} to pick
                           </span>
-                          <span className="text-xs text-emerald-100/90 font-semibold">
+                          <span className="hidden min-[360px]:inline text-xs text-emerald-100/90 font-semibold whitespace-nowrap">
                             • {totalCount} total
                           </span>
                         </div>
@@ -1423,9 +1423,9 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                     </div>
                   </div>
                   {isCollapsed ? (
-                    <ChevronDown className="w-5 h-5 text-emerald-200 stroke-[2.2] shrink-0 ml-2" />
+                    <ChevronDown className="w-5 h-5 text-emerald-200 stroke-[2.2] shrink-0" />
                   ) : (
-                    <ChevronUp className="w-5 h-5 text-emerald-200 stroke-[2.2] shrink-0 ml-2" />
+                    <ChevronUp className="w-5 h-5 text-emerald-200 stroke-[2.2] shrink-0" />
                   )}
                 </button>
 
@@ -1543,7 +1543,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                       return (
                         <div
                           key={item.id}
-                          className={`p-3 sm:p-3.5 transition flex items-center justify-between gap-3 ${
+                          className={`p-2.5 sm:p-3.5 transition flex items-center justify-between gap-2 sm:gap-3 min-w-0 ${
                             isPicked
                               ? 'bg-slate-50/70 hover:bg-slate-100/70'
                               : 'hover:bg-slate-50/60 bg-white'
@@ -1552,7 +1552,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                           {/* Left: Generous single tap zone to toggle in/out of cart */}
                           <div
                             onClick={() => handleToggleInCart(item.id)}
-                            className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer select-none py-0.5"
+                            className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 cursor-pointer select-none py-0.5"
                           >
                             <div className="shrink-0 p-0.5 transition active:scale-90">
                               {isPicked ? (
@@ -1648,7 +1648,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                                       onEditItem(item, currentShop.id, undefined, activeOpt.id)
                                     }
                                   }}
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-semibold border transition cursor-pointer active:scale-95 ${
+                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-semibold border transition cursor-pointer active:scale-95 max-w-full min-w-0 ${
                                     isPicked
                                       ? 'bg-slate-100 text-slate-400 border-slate-200 line-through'
                                       : optResult.hasMultipleOptions
@@ -1663,15 +1663,15 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                                       : 'Tap to edit size or add an alternative size'
                                   }
                                 >
-                                  <span>{itemSizeText}</span>
+                                  <span className="truncate">{itemSizeText}</span>
                                   {optResult.hasMultipleOptions && (
-                                    <span className="text-[10px] leading-none opacity-80">▾</span>
+                                    <span className="text-[10px] leading-none opacity-80 shrink-0">▾</span>
                                   )}
                                 </button>
 
                                 {item.notes && (
                                   <span
-                                    className={`text-[11px] italic truncate max-w-[160px] ${
+                                    className={`text-[11px] italic truncate max-w-full sm:max-w-[160px] ${
                                       isPicked ? 'text-slate-400 line-through' : 'text-slate-500'
                                     }`}
                                     title={item.notes}
@@ -1684,14 +1684,14 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                           </div>
 
                           {/* Right: Clean Price (goes directly to currently selected alternative price) & Vertical 3-dot item menu */}
-                          <div className={`shrink-0 flex items-center gap-1 sm:gap-2 ${isPicked ? 'opacity-60' : ''}`}>
+                          <div className={`shrink-0 flex items-center gap-0.5 sm:gap-2 ${isPicked ? 'opacity-60' : ''}`}>
                             <button
                               type="button"
                               onClick={() => {
                                 triggerHaptic(15)
                                 onEditItem(item, currentShop.id, 'price', activeOpt.id)
                               }}
-                              className="group flex flex-col items-end px-2 py-1 rounded-xl border border-transparent hover:border-emerald-300 hover:bg-emerald-50/40 active:scale-95 transition text-right cursor-pointer"
+                              className="group flex flex-col items-end px-1.5 sm:px-2 py-1 rounded-xl border border-transparent hover:border-emerald-300 hover:bg-emerald-50/40 active:scale-95 transition text-right cursor-pointer"
                               title="Tap to edit the currently selected price"
                             >
                               <span
@@ -1735,29 +1735,29 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
       )}
 
       {/* 6. Sticky Bottom Summary Bar */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2.5 sm:px-6 sm:py-3 z-20 shadow-xl">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2.5 py-2 sm:px-6 sm:py-3 z-20 shadow-xl">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+            <div className="hidden min-[390px]:flex p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 items-center justify-center">
               <DollarSign className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-lg sm:text-xl font-black text-slate-900 leading-tight">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+                <span className="text-base sm:text-xl font-black text-slate-900 leading-tight">
                   {formatPrice(cartTotal)}
                 </span>
-                <span className="text-xs font-semibold text-slate-500">
-                  ({cartItems.length} of {availableItems.length} picked)
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                  ({cartItems.length}/{availableItems.length})
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap">
-                <span>Left: {formatPrice(remainingTotal)}</span>
+              <div className="text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap">
+                <span className="whitespace-nowrap">Left: {formatPrice(remainingTotal)}</span>
                 <span>•</span>
-                <span>Trip: {formatPrice(tripEstimatedTotal)}</span>
+                <span className="whitespace-nowrap">Trip: {formatPrice(tripEstimatedTotal)}</span>
                 {estimatedSavings > 0 && (
                   <>
-                    <span>•</span>
-                    <span className="text-emerald-700 font-semibold">
+                    <span className="hidden sm:inline">•</span>
+                    <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.2 rounded-md border border-emerald-200/70 whitespace-nowrap">
                       Save {formatPrice(estimatedSavings)}
                     </span>
                   </>
@@ -1766,7 +1766,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Quick Add item to trip button (Solution 1) */}
             <button
               type="button"
@@ -1774,11 +1774,11 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                 triggerHaptic(20)
                 setIsQuickAddOpen(true)
               }}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-700 active:scale-95 transition flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-700 active:scale-95 transition flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
               title="Add item to trip (Search catalog or create new)"
               aria-label="Add item to trip"
             >
-              <Plus className="w-5 h-5 stroke-[2.5]" />
+              <Plus className="w-4.5 h-4.5 sm:w-5 sm:h-5 stroke-[2.5]" />
             </button>
 
             {/* In-store Barcode Scanner (Solution 3) */}
@@ -1788,11 +1788,11 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                 triggerHaptic(20)
                 setIsBarcodeScannerOpen(true)
               }}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 active:scale-95 transition flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 active:scale-95 transition flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
               title="Scan barcode to check off or add item"
               aria-label="Scan barcode"
             >
-              <Barcode className="w-5 h-5 text-emerald-600" />
+              <Barcode className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-emerald-600" />
             </button>
 
             {/* AI Receipt Scanner */}
@@ -1807,11 +1807,11 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                 }
                 setIsReceiptScannerOpen(true)
               }}
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 active:scale-95 transition flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 active:scale-95 transition flex items-center justify-center shrink-0 shadow-2xs cursor-pointer"
               title="Scan paper receipt with AI to update prices"
               aria-label="Scan receipt"
             >
-              <Receipt className="w-5 h-5 text-amber-600" />
+              <Receipt className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-amber-600" />
             </button>
 
             {/* Finish Stop Button (Icon Only) */}
@@ -1819,7 +1819,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
               type="button"
               onClick={handleFinishTrip}
               disabled={cartItems.length === 0}
-              className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl transition shadow-md shrink-0 flex items-center justify-center active:scale-95 ${
+              className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl transition shadow-md shrink-0 flex items-center justify-center active:scale-95 ${
                 cartItems.length > 0
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/30 cursor-pointer'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
@@ -1831,7 +1831,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
               }
               aria-label="Finish stop"
             >
-              <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
+              <CheckCircle2 className="w-4.5 h-4.5 sm:w-5 sm:h-5 stroke-[2.5]" />
             </button>
           </div>
         </div>
@@ -2975,23 +2975,23 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                     handleQuickCreateNew(false)
                   }
                 }}
-                className="flex items-center gap-1 sm:gap-1.5 bg-white border border-slate-300 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500 transition shadow-2xs"
+                className="flex items-center gap-1 sm:gap-1.5 bg-white border border-slate-300 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500 transition shadow-2xs min-w-0"
               >
                 {/* Search Icon */}
-                <Search className="w-4 h-4 text-slate-400 shrink-0 ml-1.5" />
+                <Search className="hidden min-[380px]:block w-4 h-4 text-slate-400 shrink-0 ml-1" />
 
                 {/* Unified Search / Add Input */}
-                <div className="flex-1 min-w-[70px] sm:min-w-[120px] flex items-center relative">
+                <div className="flex-1 min-w-0 flex items-center relative">
                   <input
                     type="text"
                     autoFocus
-                    placeholder="Search or add item..."
+                    placeholder="Search or add..."
                     value={quickAddSearch}
                     onChange={(e) => setQuickAddSearch(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') setQuickAddSearch('')
                     }}
-                    className="w-full pl-1 pr-6 py-0.5 text-xs sm:text-sm bg-transparent border-none outline-none font-medium placeholder:text-slate-400"
+                    className="w-full min-w-0 pl-1 pr-5 sm:pr-6 py-0.5 text-xs sm:text-sm bg-transparent border-none outline-none font-medium placeholder:text-slate-400"
                   />
                   {quickAddSearch && (
                     <button
@@ -3010,7 +3010,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setQuickAddQty((q) => Math.max(1, q - 1))}
-                    className="w-6 sm:w-6.5 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
+                    className="w-5.5 sm:w-6.5 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
                     title="Decrease quantity"
                   >
                     <Minus className="w-3 h-3" />
@@ -3018,7 +3018,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsQuickAddCalcOpen(true)}
-                    className="min-w-[20px] sm:min-w-[22px] h-7 px-1 text-center font-bold text-xs text-slate-800 hover:bg-slate-200 transition cursor-pointer select-none"
+                    className="min-w-[18px] sm:min-w-[22px] h-7 px-0.5 sm:px-1 text-center font-bold text-xs text-slate-800 hover:bg-slate-200 transition cursor-pointer select-none"
                     title="Tap to set quantity with keypad"
                   >
                     {quickAddQty}
@@ -3026,7 +3026,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setQuickAddQty((q) => q + 1)}
-                    className="w-6 sm:w-6.5 h-7 flex items-center justify-center text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 transition cursor-pointer"
+                    className="w-5.5 sm:w-6.5 h-7 flex items-center justify-center text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 transition cursor-pointer"
                     title="Increase quantity"
                   >
                     <Plus className="w-3 h-3" />
@@ -3037,7 +3037,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
                 <select
                   value={quickAddCategory}
                   onChange={(e) => setQuickAddCategory(e.target.value)}
-                  className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-1 sm:px-1.5 py-1 font-semibold text-slate-700 outline-none max-w-[75px] sm:max-w-[105px] truncate shrink-0 cursor-pointer h-7"
+                  className="text-[11px] sm:text-xs bg-slate-50 border border-slate-200 rounded-lg px-1 sm:px-1.5 py-1 font-semibold text-slate-700 outline-none w-[60px] min-[380px]:w-[75px] sm:w-auto sm:max-w-[105px] truncate shrink-0 cursor-pointer h-7"
                   title="Category"
                 >
                   {quickAddCategoryOptions.map((cat) => (

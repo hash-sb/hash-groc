@@ -151,31 +151,31 @@ export const AnalysisModeView: React.FC<AnalysisModeViewProps> = ({ onEditItem }
   }
 
   return (
-    <div className="pb-28 pt-3 max-w-7xl mx-auto px-3 sm:px-6">
+    <div className="pb-28 pt-3 max-w-7xl mx-auto px-2.5 sm:px-6">
       {/* View Switcher: Price Matrix vs Spending & History */}
       <div className="flex bg-slate-200/80 p-1 rounded-2xl mb-4 w-fit overflow-x-auto max-w-full">
         <button
           onClick={() => setAnalysisTab('matrix')}
-          className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+          className={`px-2.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
             analysisTab === 'matrix'
               ? 'bg-white text-slate-900 shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <BarChart3 className="w-4 h-4 text-indigo-600" />
-          <span>Store Price Matrix</span>
+          <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 shrink-0" />
+          <span>Price Matrix</span>
         </button>
 
         <button
           onClick={() => setAnalysisTab('spending')}
-          className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+          className={`px-2.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
             analysisTab === 'spending'
               ? 'bg-emerald-600 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Wallet className="w-4 h-4" />
-          <span>Spending & Trip History</span>
+          <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span>Spending & History</span>
           <span
             className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
               analysisTab === 'spending'
@@ -195,7 +195,7 @@ export const AnalysisModeView: React.FC<AnalysisModeViewProps> = ({ onEditItem }
           {/* 1. Header Toolbar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="p-2 rounded-xl bg-indigo-100 text-indigo-700">
               <BarChart3 className="w-5 h-5" />
             </div>
@@ -210,7 +210,7 @@ export const AnalysisModeView: React.FC<AnalysisModeViewProps> = ({ onEditItem }
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleExportCSV}
             className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-2xs cursor-pointer"
@@ -340,12 +340,12 @@ export const AnalysisModeView: React.FC<AnalysisModeViewProps> = ({ onEditItem }
         </div>
 
         {/* Category & Search */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 min-w-0">
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             aria-label="Filter by category"
-            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer min-w-0 max-w-[46%] sm:max-w-none truncate"
           >
             <option value="all">All Categories</option>
             {categories.map((c) => (
@@ -355,7 +355,7 @@ export const AnalysisModeView: React.FC<AnalysisModeViewProps> = ({ onEditItem }
             ))}
           </select>
 
-          <div className="relative flex-1 sm:w-56">
+          <div className="relative flex-1 min-w-0 sm:w-56">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
             <input
               type="text"

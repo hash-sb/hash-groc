@@ -140,12 +140,12 @@ export const WeeklyManagerModal: React.FC<WeeklyManagerModalProps> = ({
             <div className="w-10 h-10 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-xs">
               <Repeat className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
                   Manage Weekly Staples
                 </h2>
-                <span className="text-xs bg-teal-600 text-white px-2 py-0.5 rounded-full font-bold">
+                <span className="text-xs bg-teal-600 text-white px-2 py-0.5 rounded-full font-bold whitespace-nowrap shrink-0">
                   {weeklyCount} / {totalCount}
                 </span>
               </div>
@@ -225,8 +225,8 @@ export const WeeklyManagerModal: React.FC<WeeklyManagerModalProps> = ({
 
         {/* Search & Filter Controls */}
         <div className="p-3 border-b border-slate-200 bg-white space-y-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
               <input
                 type="text"
@@ -247,11 +247,11 @@ export const WeeklyManagerModal: React.FC<WeeklyManagerModalProps> = ({
             </div>
 
             {/* Filter Toggle (All vs Weekly vs Non-Weekly) */}
-            <div className="flex bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs font-bold shrink-0">
+            <div className="grid grid-cols-3 sm:flex bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-xs font-bold shrink-0">
               <button
                 type="button"
                 onClick={() => setFilterMode('all')}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer text-center whitespace-nowrap ${
                   filterMode === 'all'
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-500 hover:text-slate-900'
@@ -262,7 +262,7 @@ export const WeeklyManagerModal: React.FC<WeeklyManagerModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterMode('weekly_only')}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer text-center whitespace-nowrap ${
                   filterMode === 'weekly_only'
                     ? 'bg-teal-600 text-white shadow-2xs'
                     : 'text-slate-500 hover:text-slate-900'
@@ -273,7 +273,7 @@ export const WeeklyManagerModal: React.FC<WeeklyManagerModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterMode('non_weekly')}
-                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                className={`px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer text-center whitespace-nowrap ${
                   filterMode === 'non_weekly'
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-500 hover:text-slate-900'
@@ -418,27 +418,27 @@ export const WeeklyManagerModal: React.FC<WeeklyManagerModalProps> = ({
         )}
 
         {/* Footer */}
-        <div className="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
-          <div className="text-xs text-slate-600 font-semibold">
+        <div className="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 sm:gap-3 shrink-0 min-w-0">
+          <div className="hidden sm:block text-xs text-slate-600 font-semibold shrink-0">
             <span className="text-teal-700 font-bold">{weeklyCount}</span> weekly staples
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end min-w-0">
             <button
               type="button"
               onClick={handleSelectWeeklyAndShop}
               disabled={weeklyCount === 0}
-              className="px-3.5 py-2 bg-white hover:bg-emerald-50 disabled:opacity-40 disabled:pointer-events-none text-emerald-700 border border-emerald-300 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95"
+              className="flex-1 sm:flex-none justify-center px-2.5 sm:px-3.5 py-2 bg-white hover:bg-emerald-50 disabled:opacity-40 disabled:pointer-events-none text-emerald-700 border border-emerald-300 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 whitespace-nowrap min-w-0"
               title="Add all weekly staples to your active 'Buy' shopping list"
             >
-              <ShoppingCart className="w-3.5 h-3.5" />
-              <span>Add to Buy List ({weeklyCount})</span>
+              <ShoppingCart className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Add to Buy List ({weeklyCount})</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl transition shadow-xs cursor-pointer"
+              className="px-4 sm:px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl transition shadow-xs cursor-pointer shrink-0"
             >
               Done
             </button>

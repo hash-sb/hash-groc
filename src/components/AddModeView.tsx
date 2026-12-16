@@ -336,24 +336,24 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
   }, [filteredItems, putUncheckedAtBottom, quickInput])
 
   return (
-    <div className="pb-28 max-w-2xl mx-auto px-3 sm:px-4">
+    <div className="pb-28 max-w-2xl mx-auto px-2.5 sm:px-4">
       {/* Sticky Header Group: Add Row + All/Buy/Weekly Tabs */}
-      <div className="sticky top-[60px] z-20 bg-slate-50/95 backdrop-blur-md pt-2 pb-2 -mx-3 px-3 sm:-mx-4 sm:px-4 border-b border-slate-200/60 shadow-2xs mb-3">
+      <div className="sticky top-14 sm:top-[60px] z-20 bg-slate-50/95 backdrop-blur-md pt-2 pb-2 -mx-2.5 px-2.5 sm:-mx-4 sm:px-4 border-b border-slate-200/60 shadow-2xs mb-3">
         {/* 1. Unified Search & Add Bar: Real-time Catalog Filter + Add */}
         <form
           onSubmit={handleQuickAdd}
-          className="mb-2 bg-white border border-slate-300 rounded-2xl p-1.5 sm:p-2 shadow-xs focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500 transition"
+          className="mb-2 bg-white border border-slate-300 rounded-2xl p-1 sm:p-2 shadow-xs focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-emerald-500 transition"
         >
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Search Icon */}
-          <Search className="w-4 h-4 text-slate-400 shrink-0 ml-1.5" />
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+          {/* Search Icon (hidden on ultra-narrow cover screens to preserve input space) */}
+          <Search className="hidden min-[380px]:block w-4 h-4 text-slate-400 shrink-0 ml-1" />
 
           {/* Unified Search / Add Input */}
-          <div className="flex-1 min-w-[70px] sm:min-w-[130px] flex items-center relative">
+          <div className="flex-1 min-w-0 flex items-center relative">
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search or add an item to buy..."
+              placeholder="Search or add..."
               value={quickInput}
               onChange={(e) => handleQuickInputChange(e.target.value)}
               onKeyDown={(e) => {
@@ -362,7 +362,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                   focusSearch()
                 }
               }}
-              className="w-full pl-1 pr-6 py-1 text-xs sm:text-sm bg-transparent border-none outline-none font-medium placeholder:text-slate-400"
+              className={`w-full min-w-0 pl-1.5 sm:pl-1 ${quickInput ? 'pr-5 sm:pr-6' : 'pr-1'} py-1 text-xs sm:text-sm bg-transparent border-none outline-none font-medium placeholder:text-slate-400`}
             />
             {quickInput && (
               <button
@@ -371,7 +371,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                   setQuickInput('')
                   focusSearch()
                 }}
-                className="absolute right-0 text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                className="absolute right-0 text-slate-400 hover:text-slate-600 p-0.5 sm:p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
                 title="Clear search"
                 aria-label="Clear input"
               >
@@ -385,7 +385,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
             <button
               type="button"
               onClick={() => setQuickQuantity((q) => Math.max(1, q - 1))}
-              className="w-6 sm:w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
+              className="w-5.5 sm:w-7 h-7 flex items-center justify-center text-slate-600 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
               title="Decrease quantity"
             >
               <Minus className="w-3 h-3" />
@@ -394,7 +394,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
             <button
               type="button"
               onClick={() => setIsQuickAddCalcOpen(true)}
-              className="min-w-[20px] sm:min-w-[24px] px-1 text-center font-bold text-xs text-slate-800 hover:bg-slate-200/60 rounded transition cursor-pointer select-none"
+              className="min-w-[18px] sm:min-w-[24px] px-0.5 sm:px-1 text-center font-bold text-xs text-slate-800 hover:bg-slate-200/60 rounded transition cursor-pointer select-none"
               title="Click to set quantity with calculator"
             >
               {quickQuantity}
@@ -403,7 +403,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
             <button
               type="button"
               onClick={() => setQuickQuantity((q) => q + 1)}
-              className="w-6 sm:w-7 h-7 flex items-center justify-center text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 transition cursor-pointer"
+              className="w-5.5 sm:w-7 h-7 flex items-center justify-center text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 transition cursor-pointer"
               title="Increase quantity"
             >
               <Plus className="w-3 h-3" />
@@ -414,7 +414,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
           <select
             value={quickCategory}
             onChange={(e) => setQuickCategory(e.target.value)}
-            className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-1.5 sm:px-2 py-1.5 font-semibold text-slate-700 outline-none max-w-[85px] sm:max-w-[130px] truncate shrink-0 cursor-pointer"
+            className="text-[11px] sm:text-xs bg-slate-50 border border-slate-200 rounded-xl px-1 sm:px-2 py-1.5 font-semibold text-slate-700 outline-none w-[64px] min-[380px]:w-[78px] sm:w-auto sm:max-w-[130px] truncate shrink-0 cursor-pointer"
             title="Category"
           >
             {categoryOptions.map((c) => (
@@ -428,7 +428,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
           <button
             type="submit"
             disabled={!quickInput.trim()}
-            className="w-8 h-8 sm:w-9 sm:h-9 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-xl transition flex items-center justify-center shadow-xs shrink-0 cursor-pointer active:scale-95"
+            className="w-7.5 h-7.5 sm:w-9 sm:h-9 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-xl transition flex items-center justify-center shadow-xs shrink-0 cursor-pointer active:scale-95"
             title={
               items.some(
                 (i) => i.name.trim().toLowerCase() === quickInput.trim().toLowerCase()
@@ -447,7 +447,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
               triggerHaptic(25)
               setIsBarcodeScannerOpen(true)
             }}
-            className="w-8 h-8 sm:w-9 sm:h-9 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 rounded-xl transition flex items-center justify-center shadow-2xs shrink-0 cursor-pointer active:scale-95"
+            className="w-7.5 h-7.5 sm:w-9 sm:h-9 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 rounded-xl transition flex items-center justify-center shadow-2xs shrink-0 cursor-pointer active:scale-95"
             title="Scan barcode from pantry or store"
           >
             <Barcode className="w-4 h-4 text-emerald-600" />
@@ -456,21 +456,21 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
       </form>
 
       {/* 2. Clean View Controls: All / Buy / Weekly + Options */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
         {/* Left: View Tabs (All vs Buy vs Weekly) */}
         <div className="flex bg-slate-200/80 p-0.5 sm:p-1 rounded-xl shrink-0 gap-0.5">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
             title={`All: Master pantry catalog (${totalCount} total items)`}
-            className={`px-2 sm:px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
+            className={`px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
               activeTab === 'all'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <span>All</span>
-            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full font-bold">
+            <span className="text-[10px] bg-slate-100 text-slate-600 px-1 sm:px-1.5 py-0.2 rounded-full font-bold">
               {totalCount}
             </span>
           </button>
@@ -479,7 +479,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
             type="button"
             onClick={() => setActiveTab('needed')}
             title={`Buy: Active shopping list (${neededCount} items needed)`}
-            className={`px-2 sm:px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
+            className={`px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
               activeTab === 'needed'
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -487,7 +487,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
           >
             <span>Buy</span>
             <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+              className={`text-[10px] px-1 sm:px-1.5 py-0.2 rounded-full font-bold ${
                 activeTab === 'needed'
                   ? 'bg-white/25 text-white'
                   : 'bg-emerald-100 text-emerald-800'
@@ -502,7 +502,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
             onClick={() => setActiveTab('weekly')}
             title={`Weekly: Items consumed weekly (${weeklyCount} items)`}
             aria-label="Weekly staples"
-            className={`px-2 sm:px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
+            className={`px-1.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 ${
               activeTab === 'weekly'
                 ? 'bg-teal-700 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -510,7 +510,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
           >
             <Repeat className="w-3.5 h-3.5" />
             <span
-              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+              className={`text-[10px] px-1 sm:px-1.5 py-0.2 rounded-full font-bold ${
                 activeTab === 'weekly'
                   ? 'bg-white/25 text-white'
                   : 'bg-teal-100 text-teal-800'
@@ -522,12 +522,16 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
         </div>
 
         {/* Right: Active Match Count Pill (when searching) & 3-Dot Options Button */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 min-w-0">
           {quickInput.trim() && (
-            <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-xl shadow-2xs animate-in fade-in">
+            <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 sm:px-2 py-1 rounded-xl shadow-2xs animate-in fade-in">
               <Search className="w-3 h-3 text-emerald-600 shrink-0" />
               <span>
-                {filteredItems.length} {filteredItems.length === 1 ? 'match' : 'matches'}
+                {filteredItems.length}
+                <span className="hidden min-[390px]:inline">
+                  {' '}
+                  {filteredItems.length === 1 ? 'match' : 'matches'}
+                </span>
               </span>
               <button
                 type="button"
@@ -657,26 +661,26 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                 className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
               >
                 {/* Category Header (Theme-fitting emerald banner for high contrast against items) */}
-                <div className="px-4 py-3 bg-emerald-700 border-b border-emerald-800/40 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0 border border-white/25 shadow-2xs">
+                <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-emerald-700 border-b border-emerald-800/40 flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                    <div className="w-6.5 h-6.5 sm:w-7 sm:h-7 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0 border border-white/25 shadow-2xs">
                       <Tag className="w-3.5 h-3.5 stroke-[2.5]" />
                     </div>
-                    <span className="font-extrabold text-sm sm:text-base text-white uppercase tracking-wide truncate">
+                    <span className="font-extrabold text-xs sm:text-base text-white uppercase tracking-wide truncate">
                       {category}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     {catNeeded > 0 ? (
-                      <span className="px-2.5 py-0.5 rounded-full bg-white text-emerald-800 font-extrabold text-xs shadow-2xs">
+                      <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-white text-emerald-800 font-extrabold text-[11px] sm:text-xs shadow-2xs">
                         {catNeeded} to buy
                       </span>
                     ) : (
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-800/60 text-emerald-100 font-medium text-xs border border-emerald-600/50">
+                      <span className="px-2 sm:px-2.5 py-0.5 rounded-full bg-emerald-800/60 text-emerald-100 font-medium text-[11px] sm:text-xs border border-emerald-600/50">
                         0 to buy
                       </span>
                     )}
-                    <span className="text-xs font-semibold text-emerald-100/90">
+                    <span className="hidden min-[360px]:inline text-xs font-semibold text-emerald-100/90">
                       • {groupItems.length} total
                     </span>
                   </div>

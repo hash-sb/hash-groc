@@ -553,8 +553,8 @@ export const SpendingHistoryView: React.FC = () => {
 
                   {/* Expanded Itemized Bill */}
                   {isExpanded && (
-                    <div className="px-4 pb-4 pt-1 bg-slate-50/70 border-t border-slate-100 animate-in fade-in duration-150">
-                      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+                    <div className="px-3 sm:px-4 pb-4 pt-1 bg-slate-50/70 border-t border-slate-100 animate-in fade-in duration-150">
+                      <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-2xs">
                         <table className="w-full text-left text-xs">
                           <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-400 tracking-wider">
                             <tr>
