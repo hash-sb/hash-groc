@@ -14,6 +14,7 @@ import {
   Tag,
   Sparkles,
   Barcode,
+  Layers,
 } from 'lucide-react'
 import type { ItemShopDetail, ShoppingItem, StorePackageOption } from '../types'
 import { useShopping } from '../context/ShoppingContext'
@@ -27,6 +28,7 @@ import { KeypadCalculatorModal } from './KeypadCalculatorModal'
 import { BarcodeScannerModal } from './BarcodeScannerModal'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { getItemBarcodes } from '../utils/barcode'
+import { suggestGroupFromName } from '../utils/itemGrouping'
 import { useBodyScrollLock } from '../utils/scrollLock'
 import { useBackHandler } from '../utils/backNavigation'
 interface ItemEditorModalProps {
@@ -68,6 +70,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
 
   const [name, setName] = useState(liveItem?.name || '')
   const [category, setCategory] = useState(liveItem?.category || (categories[0] || 'Produce'))
+  const [group, setGroup] = useState(liveItem?.group || '')
   const [quantity, setQuantity] = useState(liveItem?.quantity || 1)
   const [notes, setNotes] = useState(liveItem?.notes || '')
   const [barcodes, setBarcodes] = useState<string[]>(() => (liveItem ? getItemBarcodes(liveItem) : []))
@@ -76,6 +79,9 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false)
   const [isNeeded, setIsNeeded] = useState(liveItem ? liveItem.isNeeded : true)
   const [isWeekly, setIsWeekly] = useState(Boolean(liveItem?.isWeekly))
+  const [isGroupExpanded, setIsGroupExpanded] = useState<boolean>(() =>
+    Boolean(liveItem?.group && liveItem.group.trim().length > 0)
+  )
   const [isNotesExpanded, setIsNotesExpanded] = useState<boolean>(() =>
     Boolean(liveItem?.notes && liveItem.notes.trim().length > 0)
   )
@@ -108,6 +114,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
     if (liveItem) {
       setName(liveItem.name || '')
       setCategory(liveItem.category || (categories[0] || 'Produce'))
+      setGroup(liveItem.group || '')
+      setIsGroupExpanded(Boolean(liveItem.group && liveItem.group.trim().length > 0))
       setQuantity(liveItem.quantity || 1)
       setNotes(liveItem.notes || '')
       setIsNotesExpanded(Boolean(liveItem.notes && liveItem.notes.trim().length > 0))
@@ -342,6 +350,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
     const payload = {
       name: name.trim(),
       category,
+      group: group.trim(),
       quantity: Number(quantity) || 1,
       unit: commonUnit,
       notes: notes.trim(),
@@ -838,6 +847,36 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
     setFocusOptionId(null)
   }, [activeTabShopId])
 
+  // Existing groups used by other items in this category (for 1-tap chips)
+  const existingGroupsInCategory = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>()
+    const catLower = (category || 'Other').trim().toLowerCase()
+    items.forEach((it) => {
+      if ((it.category || 'Other').trim().toLowerCase() !== catLower) return
+      const g = it.group?.trim()
+      if (!g) return
+      const key = g.toLowerCase()
+      const existing = counts.get(key)
+      if (existing) {
+        existing.count += 1
+      } else {
+        counts.set(key, { label: g, count: 1 })
+      }
+    })
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+  }, [items, category])
+
+  // Smart base-food suggestion from item name (e.g. "Yellow Potato" -> "Potato")
+  const smartGroupSuggestion = useMemo(() => {
+    const suggested = suggestGroupFromName(name)
+    if (!suggested) return null
+    const suggestedLower = suggested.toLowerCase()
+    if (existingGroupsInCategory.some((g) => g.label.toLowerCase() === suggestedLower)) {
+      return null
+    }
+    return suggested
+  }, [name, existingGroupsInCategory])
+
   // Strictly use predefined store aisles to disallow random aisle names
   const availableAislesForShop = useMemo(() => {
     if (!activeShop) return []
@@ -1033,8 +1072,8 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
             )}
           </div>
 
-          {/* Row 2: Category Selection + Quantity Stepper + Note Toggle */}
-          <div className="grid grid-cols-[minmax(0,1fr)_112px_auto] gap-1.5 sm:gap-2 items-center">
+          {/* Row 2: Category Selection + Quantity Stepper */}
+          <div className="grid grid-cols-[minmax(0,1fr)_112px] gap-1.5 sm:gap-2 items-center">
             {/* Category Dropdown */}
             <div className="min-w-0">
               {isAddingNewCat ? (
@@ -1131,22 +1170,126 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
                 <Plus className="w-3 h-3" />
               </button>
             </div>
+          </div>
+
+          {/* Row 2b: Optional Group & Note Quick Toggles */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Group / Family Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsGroupExpanded(!isGroupExpanded)}
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 border transition cursor-pointer max-w-full min-w-0 ${
+                group.trim() || isGroupExpanded
+                  ? 'bg-teal-50 text-teal-900 border-teal-300'
+                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+              }`}
+              title={
+                group.trim()
+                  ? `Grouped under "${group.trim()}" (tap to edit)`
+                  : 'Group related varieties side-by-side (e.g. Potato, Cheese, Milk)'
+              }
+            >
+              <Layers className="w-3 h-3 text-teal-600 shrink-0" />
+              <span className="truncate">
+                {group.trim() ? `Group: ${group.trim()}` : '+ Group (e.g. Potato)'}
+              </span>
+            </button>
 
             {/* Note Expander Button */}
             <button
               type="button"
               onClick={() => setIsNotesExpanded(!isNotesExpanded)}
-              className={`h-8 px-2 rounded-lg text-xs font-semibold flex items-center gap-1 border transition cursor-pointer shrink-0 ${
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 border transition cursor-pointer shrink-0 ${
                 notes.trim() || isNotesExpanded
                   ? 'bg-amber-50 text-amber-900 border-amber-300'
                   : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
               }`}
               title={notes.trim() ? `Note: ${notes}` : 'Add note/brand preference'}
             >
-              <Tag className="w-3 h-3 text-amber-600" />
-              <span className="text-[11px]">{notes.trim() ? 'Note' : '+ Note'}</span>
+              <Tag className="w-3 h-3 text-amber-600 shrink-0" />
+              <span>{notes.trim() ? 'Note' : '+ Note'}</span>
             </button>
           </div>
+
+          {/* Optional Group / Family Drawer (Sort related items side-by-side) */}
+          {(isGroupExpanded || group.trim().length > 0) && (
+            <div className="p-2 rounded-xl bg-teal-50/60 border border-teal-200/80 space-y-1.5 animate-in fade-in duration-100">
+              <div className="flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                <input
+                  type="text"
+                  autoFocus={isGroupExpanded && !group.trim()}
+                  placeholder="Group / family (e.g. Potato, Cheese, Milk)..."
+                  aria-label="Item group"
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                  className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-lg border border-teal-200 bg-white focus:outline-none focus:ring-1 focus:ring-teal-500 text-slate-800 font-semibold"
+                />
+                {(group.trim() || isGroupExpanded) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGroup('')
+                      setIsGroupExpanded(false)
+                    }}
+                    className="p-1 text-slate-400 hover:text-slate-600 shrink-0 cursor-pointer"
+                    title="Clear group"
+                    aria-label="Clear group"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* 1-Tap Suggestion Chips: Existing groups in this category + smart name suggestion */}
+              {(existingGroupsInCategory.length > 0 || smartGroupSuggestion) && (
+                <div className="flex items-center gap-1 flex-wrap">
+                  {smartGroupSuggestion && (
+                    <button
+                      type="button"
+                      onClick={() => setGroup(smartGroupSuggestion)}
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold border border-dashed transition cursor-pointer ${
+                        group.trim().toLowerCase() === smartGroupSuggestion.toLowerCase()
+                          ? 'bg-teal-600 text-white border-teal-600'
+                          : 'bg-white text-teal-800 border-teal-400 hover:bg-teal-100'
+                      }`}
+                      title={`Use "${smartGroupSuggestion}" as group`}
+                    >
+                      + {smartGroupSuggestion}
+                    </button>
+                  )}
+                  {existingGroupsInCategory.map((g) => {
+                    const isSelected = group.trim().toLowerCase() === g.label.toLowerCase()
+                    return (
+                      <button
+                        key={g.label}
+                        type="button"
+                        onClick={() => setGroup(g.label)}
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold border transition cursor-pointer flex items-center gap-1 ${
+                          isSelected
+                            ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                            : 'bg-white text-slate-700 border-teal-200 hover:border-teal-400 hover:bg-teal-50'
+                        }`}
+                      >
+                        <span>{g.label}</span>
+                        <span
+                          className={`text-[9px] px-1 rounded-full ${
+                            isSelected ? 'bg-white/25 text-white' : 'bg-teal-100 text-teal-800'
+                          }`}
+                        >
+                          {g.count}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              <p className="text-[10px] text-teal-800/80 leading-snug">
+                Items in the same group appear next to each other in your List (e.g. Yellow Potato &amp; Red Potato under Potato).
+              </p>
+            </div>
+          )}
 
           {/* Optional Note Row (Revealed on click or if text exists) */}
           {(isNotesExpanded || notes.trim().length > 0) && (

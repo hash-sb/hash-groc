@@ -32,6 +32,12 @@ import { BarcodeScannerModal } from './BarcodeScannerModal'
 import { useConfirmDialog } from './ConfirmDialogModal'
 import { matchesWordPrefix } from '../utils/search'
 import { sortCategoryNames, isCategoryHidden } from '../utils/categories'
+import {
+  compareItemsWithGroup,
+  getItemGroupLabel,
+  getNormalizedGroupKey,
+  parseQuickAddGroupInput,
+} from '../utils/itemGrouping'
 import { useBodyScrollLock } from '../utils/scrollLock'
 import { useBackHandler } from '../utils/backNavigation'
 
@@ -246,8 +252,9 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
     if (!trimmed) return
 
     triggerHaptic(30)
+    const { name: parsedName, group: parsedGroup } = parseQuickAddGroupInput(trimmed)
     // If already exists in catalog, update existing item to needed rather than duplicating
-    const existing = items.find((i) => i.name.trim().toLowerCase() === trimmed.toLowerCase())
+    const existing = items.find((i) => i.name.trim().toLowerCase() === parsedName.toLowerCase())
     const categoryToUse = quickCategory || categoryOptions[0] || 'Other'
     const addedQty = quickQuantity
 
@@ -265,9 +272,10 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
       await updateItem(existing.id, {
         isNeeded: true,
         quantity: newQty,
+        ...(parsedGroup && !existing.group ? { group: parsedGroup } : {}),
       })
     } else {
-      await quickAddItem(trimmed, categoryToUse, addedQty)
+      await quickAddItem(parsedName, categoryToUse, addedQty, 'pieces', parsedGroup)
     }
   }
 
@@ -290,7 +298,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
       if (activeTab === 'weekly' && !item.isWeekly) return false
 
       if (query) {
-        return matchesWordPrefix(item.name, query)
+        return matchesWordPrefix([item.name, item.group], query)
       }
 
       return true
@@ -353,7 +361,7 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
           if (aStarts && !bStarts) return -1
           if (!aStarts && bStarts) return 1
         }
-        return a.name.localeCompare(b.name)
+        return compareItemsWithGroup(a, b)
       }
 
       needed.sort(sortItems)
@@ -806,32 +814,80 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
 
                 {/* Items in Category */}
                 <div className="divide-y divide-slate-100">
-                  {groupItems.map((item) => {
+                  {groupItems.map((item, idx) => {
+                    const groupKey = getNormalizedGroupKey(item)
+                    const groupLabel = getItemGroupLabel(item)
+                    const prevKey = idx > 0 ? getNormalizedGroupKey(groupItems[idx - 1]) : ''
+                    const nextKey =
+                      idx < groupItems.length - 1 ? getNormalizedGroupKey(groupItems[idx + 1]) : ''
+                    const isInCluster = Boolean(groupKey) && (groupKey === prevKey || groupKey === nextKey)
+                    const isClusterStart = isInCluster && groupKey !== prevKey
+
+                    let clusterLen = 0
+                    if (isClusterStart) {
+                      for (let j = idx; j < groupItems.length; j++) {
+                        if (getNormalizedGroupKey(groupItems[j]) === groupKey) {
+                          clusterLen++
+                        } else {
+                          break
+                        }
+                      }
+                    }
+
+                    const showSoloGroupBadge =
+                      Boolean(groupLabel) &&
+                      !isInCluster &&
+                      !item.name.toLowerCase().includes(groupLabel.toLowerCase())
+
                     return (
-                      <div
-                        key={item.id}
-                        className="p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-colors hover:bg-slate-50/50"
-                      >
-                        {/* Left: Item Name & Indicators (Clickable to edit when not locked) */}
-                        <div
-                          className={`min-w-0 flex-1 ${
-                            !isLockedItems ? 'cursor-pointer group' : ''
-                          }`}
-                          onClick={() => {
-                            if (!isLockedItems) onEditItem(item)
-                          }}
-                          title={!isLockedItems ? 'Click to edit item & details' : undefined}
-                        >
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className={`text-sm tracking-tight truncate ${
-                                item.isNeeded
-                                  ? 'font-bold text-slate-900'
-                                  : 'font-medium text-slate-600'
-                              } ${!isLockedItems ? 'group-hover:text-emerald-700' : ''}`}
-                            >
-                              {item.name}
+                      <React.Fragment key={item.id}>
+                        {isClusterStart && (
+                          <div className="px-3 sm:px-3.5 py-1 bg-teal-50/75 border-l-[3px] border-l-teal-500 flex items-center gap-1.5">
+                            <Layers className="w-3 h-3 text-teal-600 shrink-0" />
+                            <span className="text-[10px] font-extrabold uppercase tracking-wider text-teal-800 truncate">
+                              {groupLabel}
                             </span>
+                            <span className="text-[10px] font-bold text-teal-600/80 shrink-0">
+                              ({clusterLen})
+                            </span>
+                          </div>
+                        )}
+                        <div
+                          className={`p-3 sm:p-3.5 flex items-center justify-between gap-3 transition-colors ${
+                            isInCluster
+                              ? 'border-l-[3px] border-l-teal-400/75 bg-teal-50/15 hover:bg-teal-50/40'
+                              : 'hover:bg-slate-50/50'
+                          }`}
+                        >
+                          {/* Left: Item Name & Indicators (Clickable to edit when not locked) */}
+                          <div
+                            className={`min-w-0 flex-1 ${
+                              !isLockedItems ? 'cursor-pointer group' : ''
+                            }`}
+                            onClick={() => {
+                              if (!isLockedItems) onEditItem(item)
+                            }}
+                            title={!isLockedItems ? 'Click to edit item & details' : undefined}
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`text-sm tracking-tight truncate ${
+                                  item.isNeeded
+                                    ? 'font-bold text-slate-900'
+                                    : 'font-medium text-slate-600'
+                                } ${!isLockedItems ? 'group-hover:text-emerald-700' : ''}`}
+                              >
+                                {item.name}
+                              </span>
+
+                              {showSoloGroupBadge && (
+                                <span
+                                  className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70 shrink-0"
+                                  title={`Grouped under ${groupLabel}`}
+                                >
+                                  {groupLabel}
+                                </span>
+                              )}
 
                             {/* Weekly Recurring Icon (shown on All Items & To Buy tabs) */}
                             {item.isWeekly && (activeTab === 'all' || activeTab === 'needed') && (
@@ -885,7 +941,8 @@ export const AddModeView: React.FC<AddModeViewProps> = ({
                             <Plus className="w-4 h-4 stroke-[2.5]" />
                           </button>
                         )}
-                      </div>
+                        </div>
+                      </React.Fragment>
                     )
                   })}
                 </div>

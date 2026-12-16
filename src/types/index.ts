@@ -36,6 +36,7 @@ export interface ShoppingItem {
   id: string
   name: string
   category: string // e.g. 'Produce', 'Dairy & Eggs', 'Pantry'
+  group?: string // Optional base food / family for sorting & clustering (e.g. 'Potato', 'Cheese', 'Milk')
   quantity: number
   unit: string // e.g., 'items', 'bags', 'lbs', 'gallons', 'cans', 'boxes'
   isNeeded: boolean // True if currently on the active shopping list

@@ -58,6 +58,7 @@ import {
   type EvaluatedPackageOption,
 } from '../utils/pricing'
 import { matchesWordPrefix, scoreWordPrefixMatch } from '../utils/search'
+import { compareItemsWithGroup } from '../utils/itemGrouping'
 
 interface ShoppingModeViewProps {
   onEditItem: (item: ShoppingItem, shopId?: string, focusField?: 'price' | 'name', focusOptionId?: string) => void
@@ -500,7 +501,7 @@ export const ShoppingModeView: React.FC<ShoppingModeViewProps> = ({
           const orderA = a.shops[currentShop.id]?.orderIndex ?? 9999
           const orderB = b.shops[currentShop.id]?.orderIndex ?? 9999
           if (orderA !== orderB) return orderA - orderB
-          return a.name.localeCompare(b.name)
+          return compareItemsWithGroup(a, b)
         }
 
         if (moveCheckedToBottom && !isReorderMode) {

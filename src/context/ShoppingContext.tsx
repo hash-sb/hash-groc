@@ -61,7 +61,8 @@ interface ShoppingContextType {
     name: string,
     category?: string,
     quantity?: number,
-    unit?: string
+    unit?: string,
+    group?: string
   ) => Promise<string>
   updateItem: (id: string, updates: Partial<ShoppingItem>) => Promise<void>
   deleteItem: (id: string) => Promise<void>
@@ -1149,10 +1150,12 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     name: string,
     category = 'Other',
     quantity = 1,
-    unit = 'pieces'
+    unit = 'pieces',
+    group?: string
   ) => {
     const trimmed = name.trim()
     if (!trimmed) return ''
+    const cleanedGroup = group?.trim() || ''
 
     // If item already exists (case-insensitive), update its needed status & quantity rather than duplicating
     const existing = items.find((i) => i.name.trim().toLowerCase() === trimmed.toLowerCase())
@@ -1163,6 +1166,7 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       await updateItem(existing.id, {
         isNeeded: true,
         quantity: newQty,
+        ...(cleanedGroup && !existing.group ? { group: cleanedGroup } : {}),
       })
       return existing.id
     }
@@ -1180,6 +1184,7 @@ export const ShoppingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return await addItem({
       name: trimmed,
       category,
+      ...(cleanedGroup ? { group: cleanedGroup } : {}),
       quantity: Math.max(1, quantity),
       unit: unit || 'pieces',
       isNeeded: true,

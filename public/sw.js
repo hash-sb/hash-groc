@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hash-groc-v7'
+const CACHE_NAME = 'hash-groc-v8'
 const PRECACHE_URLS = [
   '/',
   '/index.html',
