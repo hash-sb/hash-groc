@@ -10,22 +10,27 @@ interface RegisteredHandler {
 }
 
 interface GuardHistoryState {
-  __hgId?: string
+  __hgApp?: 'hashgroc'
   __hgDepth?: number
   [key: string]: unknown
 }
 
+const GUARD_APP_KEY = 'hashgroc' as const
 const EXIT_WARNING_DURATION_MS = 2500
 
 let isInitialized = false
 let mountRefCount = 0
-let sessionId = ''
+
+// Current browser history depth within this app (0 = true root/exit entry)
 let currentDepth = 0
+// Number of user-gesture-backed (guaranteed non-skippable in Chrome) entries strictly below currentDepth
+let guaranteedDepth = 0
+// Set true on pointerdown/touchstart/keydown, consumed when a gesture-backed entry is pushed
+let hasPendingGesture = false
+
 let nextHandlerId = 1
 let nextSeq = 1
 
-let gestureToken = 0
-let lastPushedGestureToken = -1
 let rewindingToZero = false
 let rewindSafetyTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -66,6 +71,58 @@ export function dismissExitWarning(): void {
   }
 }
 
+function hasActiveUserGesture(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const nav = navigator as Navigator & {
+    userActivation?: { isActive?: boolean; hasBeenActive?: boolean }
+  }
+  if (nav.userActivation) {
+    return Boolean(nav.userActivation.isActive)
+  }
+  return hasPendingGesture
+}
+
+function getTargetGuaranteedDepth(): number {
+  // Always keep 1 guaranteed Home Exit Guard entry + 1 guaranteed entry per open view/modal
+  return 1 + handlers.length
+}
+
+function pushHistoryEntry(isGuaranteedByUserGesture: boolean): void {
+  if (typeof window === 'undefined') return
+  const nextDepth = currentDepth + 1
+  const nextState: GuardHistoryState = {
+    __hgApp: GUARD_APP_KEY,
+    __hgDepth: nextDepth,
+  }
+  try {
+    window.history.pushState(nextState, '', window.location.href)
+    currentDepth = nextDepth
+    if (isGuaranteedByUserGesture) {
+      guaranteedDepth = Math.min(currentDepth, guaranteedDepth + 1)
+      hasPendingGesture = false
+    }
+  } catch {
+    // Ignore restricted history API environments
+  }
+}
+
+/**
+ * Ensures we have enough user-gesture-backed history entries for all open views/modals plus the
+ * Home "Press back again to exit" guard. Pushes at most ONE entry per user gesture so Chromium's
+ * History Manipulation Intervention never marks entries as skippable.
+ */
+function syncHistoryForGesture(): void {
+  if (!isInitialized || typeof window === 'undefined') return
+  if (rewindingToZero || exitPending) return
+  if (!hasPendingGesture) return
+
+  const target = getTargetGuaranteedDepth()
+  if (guaranteedDepth >= target) return
+  if (!hasActiveUserGesture()) return
+
+  pushHistoryEntry(true)
+}
+
 function showExitWarning(): void {
   if (exitTimer) {
     clearTimeout(exitTimer)
@@ -77,69 +134,26 @@ function showExitWarning(): void {
     exitTimer = null
     exitPending = false
     notifyExitListeners(false)
+    // Re-arm a soft guard after the exit window expires so subsequent accidental Back presses
+    // are caught again (and promoted to non-skippable on the next tap).
+    if (isInitialized && !rewindingToZero && currentDepth === 0) {
+      pushHistoryEntry(false)
+    }
   }, EXIT_WARNING_DURATION_MS)
 }
 
-function hasUserActivation(): boolean {
-  if (typeof navigator === 'undefined') return false
-  const nav = navigator as Navigator & {
-    userActivation?: { isActive?: boolean; hasBeenActive?: boolean }
-  }
-  if (nav.userActivation) {
-    return Boolean(nav.userActivation.isActive)
-  }
-  return gestureToken > 0
-}
-
-function getDesiredDepth(): number {
-  // Always keep 1 base guard layer on Home so accidental Back shows "Press back again to exit",
-  // plus 1 layer for each active navigation mode / open modal in the LIFO stack.
-  return 1 + handlers.length
-}
-
-/**
- * Pushes at most ONE history entry per genuine user gesture when currentDepth < desiredDepth.
- * Strictly tying pushState to active user gestures ensures Chrome's History Manipulation
- * Intervention never flags entries as "skippable".
- */
-function syncHistoryOnUserGesture(): void {
-  if (!isInitialized || typeof window === 'undefined') return
-  if (rewindingToZero || exitPending) return
-
-  const desiredDepth = getDesiredDepth()
-  if (currentDepth >= desiredDepth) return
-  if (gestureToken === 0 || lastPushedGestureToken === gestureToken) return
-  if (!hasUserActivation()) return
-
-  const nextDepth = currentDepth + 1
-  const nextState: GuardHistoryState = {
-    __hgId: sessionId,
-    __hgDepth: nextDepth,
-  }
-  try {
-    window.history.pushState(nextState, '', window.location.href)
-    currentDepth = nextDepth
-    lastPushedGestureToken = gestureToken
-  } catch {
-    // Ignore restricted history API environments
-  }
-}
-
-function handlePointerDown(): void {
-  gestureToken += 1
+function handleGestureStart(): void {
+  hasPendingGesture = true
   if (exitPending) {
     dismissExitWarning()
   }
 }
 
 function handleUserInteractionEnd(): void {
-  if (gestureToken === 0) {
-    gestureToken += 1
-  }
   if (exitPending) {
     dismissExitWarning()
   }
-  syncHistoryOnUserGesture()
+  syncHistoryForGesture()
 }
 
 function handleKeyDown(e: KeyboardEvent): void {
@@ -153,11 +167,17 @@ function handleKeyDown(e: KeyboardEvent): void {
   ) {
     return
   }
-  gestureToken += 1
+  hasPendingGesture = true
   if (exitPending) {
     dismissExitWarning()
   }
-  syncHistoryOnUserGesture()
+  syncHistoryForGesture()
+}
+
+function handlePageShow(event: PageTransitionEvent): void {
+  if (event.persisted && isInitialized && currentDepth === 0 && !exitPending) {
+    pushHistoryEntry(false)
+  }
 }
 
 function pickTopHandler(): RegisteredHandler | null {
@@ -185,16 +205,17 @@ function handlePopState(event: PopStateEvent): void {
       clearTimeout(rewindSafetyTimer)
       rewindSafetyTimer = null
     }
-    if (state && state.__hgId === sessionId && typeof state.__hgDepth === 'number') {
+    if (state && state.__hgApp === GUARD_APP_KEY && typeof state.__hgDepth === 'number') {
       currentDepth = state.__hgDepth
     } else {
       currentDepth = 0
     }
+    guaranteedDepth = Math.min(guaranteedDepth, currentDepth)
     return
   }
 
-  // Ignore history entries belonging to external pages / previous sessions
-  if (!state || state.__hgId !== sessionId || typeof state.__hgDepth !== 'number') {
+  // Ignore history entries belonging to external pages
+  if (!state || state.__hgApp !== GUARD_APP_KEY || typeof state.__hgDepth !== 'number') {
     return
   }
 
@@ -204,6 +225,16 @@ function handlePopState(event: PopStateEvent): void {
 
   // Ignore browser Forward navigation
   if (newDepth >= prevDepth) {
+    return
+  }
+
+  const stepsBack = prevDepth - newDepth
+  guaranteedDepth = Math.max(0, Math.min(newDepth, guaranteedDepth - stepsBack))
+
+  // Safety exit: if user pressed Back a 2nd time while exit toast is active, exit immediately
+  if (exitPending) {
+    dismissExitWarning()
+    window.history.go(-(currentDepth + 1))
     return
   }
 
@@ -223,7 +254,7 @@ function handlePopState(event: PopStateEvent): void {
   }
 
   // 2. Already on the Home Screen (List view) with no overlays open:
-  // Show "Press back again to exit" toast and rewind pointer to depth 0 so a 2nd Back exits natively.
+  // Show "Press back again to exit HashGroc" toast and rewind pointer to depth 0 so a 2nd Back exits natively.
   showExitWarning()
   if (currentDepth > 0) {
     rewindingToZero = true
@@ -242,30 +273,47 @@ function mountBackNavigation(): void {
   if (isInitialized) return
 
   isInitialized = true
-  sessionId = `hg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-  currentDepth = 0
-  gestureToken = 0
-  lastPushedGestureToken = -1
+  hasPendingGesture = false
   rewindingToZero = false
 
-  // Tag the base entry without pushing (avoids Chrome's History Manipulation Intervention)
+  // Reuse existing HashGroc history depth if remounting (StrictMode or page reload)
+  // so we never stack orphaned root entries behind depth 0.
   try {
     const existingState =
       window.history.state && typeof window.history.state === 'object'
         ? (window.history.state as GuardHistoryState)
-        : {}
-    window.history.replaceState(
-      { ...existingState, __hgId: sessionId, __hgDepth: 0 },
-      '',
-      window.location.href
-    )
+        : null
+
+    if (
+      existingState &&
+      existingState.__hgApp === GUARD_APP_KEY &&
+      typeof existingState.__hgDepth === 'number'
+    ) {
+      currentDepth = existingState.__hgDepth
+      guaranteedDepth = 0
+      if (currentDepth === 0) {
+        pushHistoryEntry(false)
+      }
+    } else {
+      currentDepth = 0
+      guaranteedDepth = 0
+      window.history.replaceState(
+        { ...(existingState || {}), __hgApp: GUARD_APP_KEY, __hgDepth: 0 },
+        '',
+        window.location.href
+      )
+      pushHistoryEntry(false)
+    }
   } catch {
     // Ignore restricted history contexts
   }
 
   window.addEventListener('popstate', handlePopState)
-  window.addEventListener('pointerdown', handlePointerDown, { capture: true, passive: true })
+  window.addEventListener('pageshow', handlePageShow)
+  window.addEventListener('pointerdown', handleGestureStart, { capture: true, passive: true })
+  window.addEventListener('touchstart', handleGestureStart, { capture: true, passive: true })
   window.addEventListener('pointerup', handleUserInteractionEnd, { capture: true, passive: true })
+  window.addEventListener('touchend', handleUserInteractionEnd, { capture: true, passive: true })
   window.addEventListener('click', handleUserInteractionEnd, { passive: true })
   window.addEventListener('keydown', handleKeyDown, { capture: true, passive: true })
 }
@@ -282,8 +330,11 @@ function unmountBackNavigation(): void {
     rewindSafetyTimer = null
   }
   window.removeEventListener('popstate', handlePopState)
-  window.removeEventListener('pointerdown', handlePointerDown, { capture: true })
+  window.removeEventListener('pageshow', handlePageShow)
+  window.removeEventListener('pointerdown', handleGestureStart, { capture: true })
+  window.removeEventListener('touchstart', handleGestureStart, { capture: true })
   window.removeEventListener('pointerup', handleUserInteractionEnd, { capture: true })
+  window.removeEventListener('touchend', handleUserInteractionEnd, { capture: true })
   window.removeEventListener('click', handleUserInteractionEnd)
   window.removeEventListener('keydown', handleKeyDown, { capture: true })
 }
@@ -341,7 +392,18 @@ export function useBackHandler(
       onBackRef,
     }
     handlers.push(entry)
-    syncHistoryOnUserGesture()
+
+    if (hasPendingGesture && hasActiveUserGesture()) {
+      syncHistoryForGesture()
+    } else if (
+      isInitialized &&
+      !rewindingToZero &&
+      !exitPending &&
+      currentDepth < getTargetGuaranteedDepth()
+    ) {
+      // Fallback for modals opened asynchronously (e.g. after camera barcode scan or gallery return)
+      pushHistoryEntry(false)
+    }
 
     return () => {
       const idx = handlers.indexOf(entry)
